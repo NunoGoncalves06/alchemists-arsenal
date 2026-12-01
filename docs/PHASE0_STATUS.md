@@ -1,10 +1,13 @@
 # Phase 0 — "Level-2 Floor" — build status
 
+> **Closed.** This is the record of Phase 0 as it was in September 2026. The game has moved
+> on to 0.1.2: see `DESIGN.md` §12 for what it is now and `DESIGN_GAPS.md` for what is open.
+
 Implemented against `ROADMAP.md` Phase 0. Verified: `dotnet build` of a
 scratch csproj over all `Assets/Scripts/**/*.cs` — **0 errors** (Unity CLI is not
 available on this machine; see "Verification" in the rebase memory note).
 
-> ⚠️ **DO NOT SUBMIT FOR GRADING YET.** Every visual is procedural
+> ⚠️ **At the time: do not submit for grading yet.** Every visual was procedural
 > (`PixelArt` discs/blocks, synth audio). The slice proves all 8 rubric *systems*
 > run end-to-end, but **Assets (weighted) and Story score near zero on
 > programmer art** — a grader must see hand-made pixel art. The biome-1 art pass
@@ -35,9 +38,9 @@ available on this machine; see "Verification" in the rebase memory note).
 
 1. Open the project in Unity 6000.6.0f1.
 2. Open `Assets/Scenes/Boot.unity` (already scene 0 in Build Settings).
-3. Press **Play**. Flow: splash → Main Menu → **NEW GAME** → opening diary → Day 1
-   tutorial (Counter + Cauldron) → send Rookie → watch the expedition → Evening
-   report → Diary → Biome Map → **SLEEP** → Day 2 (Prep/Bottling still locked).
+3. Press **Play**. At the time the flow was: splash → Main Menu → **NEW GAME** → opening
+   diary → Day 1 tutorial (Counter + Cauldron) → send Rookie → watch the expedition →
+   Evening report → Diary → Biome Map → **SLEEP** → Day 2 (Prep/Bottling still locked).
 
 ## Deviations from the roadmap (no-editor constraints)
 
@@ -62,7 +65,7 @@ which needs the editor. The `.iss` is correct and `productName` now matches its
 `AppExeName`. Run `Unity ▸ Build (Windows x64) → build/` then
 `ISCC.exe installer\AlchemistsArsenal.iss`.
 
-## Reviewer loop outcome (5 rounds — see `PHASE0_REVIEW_LOG.md`)
+## Review outcome (5 rounds)
 
 code review → adversarial review → persona review → rubric audit
 → `code-reviewer` (regression). ~45 fixes applied. Round 5: **Approve**, no

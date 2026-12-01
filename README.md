@@ -2,7 +2,7 @@
 
 You run a small potion shop at the edge of the map. Every morning adventurers come to your counter, and you brew their bombs by hand. In the afternoon they carry those bombs down the road and fight with them, so what happens out there depends on what you made in the morning. A sloppy brew means weaker bombs, and fewer of them.
 
-It's a 2D shop sim and auto-battler for Windows, made in Unity.
+It's a 2D shop sim and auto-battler for Windows and Linux, made in Unity. The current version is 0.1.2.
 
 ![Brewing at the cauldron](docs/readme/morning-cauldron.png)
 
@@ -10,7 +10,9 @@ It's a 2D shop sim and auto-battler for Windows, made in Unity.
 
 ### Morning
 
-Each fighter in your party picks a job at the counter, and every job is a potion you make yourself. You toss leaves into the mortar and crush them with the pestle, stir the cauldron in circles to keep the heat in the band, then pour the brew and cork the flask. The benches run on 2D physics, so a careless pour spills and a hasty strike scatters the leaves. Later roads add malting: you steep the grain, let it sprout and dry it over a kiln.
+Each fighter in your party picks a job at the counter, and every job is a potion you make yourself. You toss leaves into the mortar and crush them with the pestle, push the brew round the cauldron so it keeps turning at the right speed, then pour it, cork the flask and hand it to the fighter who ordered it. The benches run on 2D physics: the brew coasts between pushes, a careless pour spills and a hasty strike scatters the leaves. Later roads add malting, where you steep the grain, let it sprout and dry it over a kiln.
+
+Every gauge has a narrow green zone with yellow around it. Yellow counts, green pays the most, and a perfect flask needs a morning kept on the green.
 
 ### Afternoon
 
@@ -24,13 +26,15 @@ You're paid by how good your flasks were, and you keep whatever the road dropped
 
 ## Where you'll go
 
-There are five roads, each harder than the one before. Three of them:
+There are five roads, each harder than the one before. The first three:
 
 - Whispering Woods, with Bark Treants and quick little Thornlings. It's your first job, and one fighter can clear it.
-- Cinder Peaks, home to Emberlings and Cinder Hounds.
+- Cinder Peaks, home to Emberlings and Cinder Hounds, with the Elder Woodwose waiting at the end.
 - Frostbite Caverns, full of Frostkin, and Rime Wraiths fast enough to run down a fighter who came alone.
 
-Every monster has an element, and so does every flask. The right one hits twice as hard.
+After those come the Venom Swamp and the Coven's Peak. You can hire two more fighters, and the later roads need them.
+
+Every monster has an element, and so does every flask. The right one hits twice as hard, unless the brew is Poor: then its element stops counting.
 
 ![The evening shop](docs/readme/evening-upgrades.png)
 
@@ -71,7 +75,9 @@ The game is played with the mouse.
 
 ## Building from source
 
-Open the project in Unity 6000.6 and build from **File > Build Profiles** (Windows x64, or Linux x64 with the Linux Build Support module).
+Open the project in Unity 6000.6. The music and images are in Git LFS, so run `git lfs pull` after cloning. The game starts from `Assets/Scenes/Boot.unity`, which the editor opens by itself when it would have started on an empty scene. If Play ever shows only a blue screen, open that scene and press Play again.
+
+Build from **File > Build Profiles** (Windows x64, or Linux x64 with the Linux Build Support module). `tools/release.ps1` builds both, checks that each one starts and publishes the release.
 
 ## License
 

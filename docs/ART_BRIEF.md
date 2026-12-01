@@ -1,9 +1,13 @@
 # Art brief — Alchemist's Arsenal
 
+> For 0.1.2. The manifest below is the first redraw list; the shop, guardians, backdrops and
+> story scenes are now drawn as "Procedural art" at the end of this file says.
+
 Two things live here:
-1. **What ships now** — every sprite is hand-authored pixel-by-pixel in
-   `Assets/Scripts/Art/PixelSprites.cs` (a string-grid DSL, baked to
-   point-filtered textures at load). No asset-store content, no image files.
+1. **What ships now** — every sprite is made in code: typed grids in
+   `Assets/Scripts/Art/PixelSprites.cs` and its partial files, and shapes drawn with
+   `PixelCanvas`, baked to point-filtered textures at load. No asset-store content,
+   no image files.
 2. **How the team upgrades it** — redraw any sprite at the same pixel size in an
    editor and assign it to the matching data field; the code already falls back
    to `PixelSprites` when the field is null. No code change.
@@ -40,14 +44,14 @@ Poison `#b6c33f` · Arcane `#c451a8`.
 | Frostkin | 14×14 | `MonsterData.sprite` (Frostbite Caverns) | `PixelSprites.Monster("frost")` |
 | Coven Acolyte | 14×14 | `MonsterData.sprite` (Coven's Peak) | `PixelSprites.Monster("acolyte")` |
 | Miremaw | 14×14 | `MonsterData.sprite` (Venom Swamp) | `PixelSprites.Monster("mire")` |
-| Coven Matriarch (boss) | 28×28 | `BossDefinition` sprite *(Phase 2 field)* | `PixelSprites.Boss()` |
+| Woodwose and Coven Matriarch (guardians) | rig parts | `BossVisual` | `BossArt` |
 | Element icons (×5) | 9×9 | `UIFactory.ElementBadge` | `PixelSprites.ElementIcon(e)` |
 | 9-slice UI panel | 16×16, 4px border | `UIFactory.FramedPanel` | `PixelSprites.Panel9()` |
 | Coin | 10×10 | gold counters | `PixelSprites.Coin()` |
 | Boot crest / title logo | 16×16 → scale | `BootScreen` | `PixelSprites.BootLogo()` |
 | Sleeping cat | 12×12 | menu counter *(Phase 2)* | `PixelSprites.CatSleeping()` |
-| **Opening cutscene frames** | ~64×48, 3–6 frames each | `DiaryEntryData.cutsceneFrames` — `diary_00`, `diary_ww`, `diary_perfect` | procedural blocks (`DiaryScreen`) |
-| Biome backdrops (×5) | ~64×36, 3 parallax layers | `BiomeData` *(Phase 2 field)* | `PixelArt.Backdrop` tint |
+| **Opening cutscene frames** | ~64×48, 3–6 frames each | `DiaryEntryData.cutsceneFrames` — the twelve diary pages | `StoryArt` scenes |
+| Biome backdrops (×5) | 544×320 | `BiomeBackdrop` | `BiomeArt` |
 
 **Wiring an authored sprite:** import the PNG (point filter, no compression,
 PPU 16), select the `MonsterData` / `AdventurerData` / `BombData` asset in
@@ -106,7 +110,7 @@ Everything that is not a hand-typed grid is drawn from geometry with
 |---|---|
 | `ShopArt`, `ShopProps` | the pot (split front and back around the liquid), mortar, pestle, flask, ladle, cork, planks, wall, shelves of jars, candles, herb bundles |
 | `BossArt` | the Woodwose and the Matriarch as rig parts, each baked with a white silhouette for the hit flash; decals, ward runes, projectiles, debris chips |
-| `StoryArt` | eight lit 192×108 scenes and the cast (Nell, Tam, Veil, Ysolde unmasked, the kettle) |
+| `StoryArt` | eight lit 192×108 scenes and the cast (Nell, Tam, Veil, Ysolde unmasked, the kettle). Nell stands 1.25 times a fighter everywhere, and a fighter is as tall in a scene as in a fight |
 | `BiomeArt` | the five 544×320 arena backdrops |
 | `ParticleArt` | the round glow and puff textures (particles show their whole texture) |
 

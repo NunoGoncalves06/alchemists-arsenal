@@ -1,6 +1,10 @@
 # Alchemist's Arsenal — Game & UI/UX Design
 
-> **Version:** 0.4 (post reviewer rounds 1–3 — see `DESIGN_REVIEW_LOG.md`)
+> **Version:** 0.5, for game version 0.1.2 (2026-12-01)
+>
+> **How to read it:** §2 and §12 describe the game as it is. §1 and §3 to §11 are the
+> original plan, kept for its reasoning; where they disagree with §12, §12 wins.
+>
 > **Scope:** the whole game. This document is the single source of truth for
 > *what the game is*, *every screen it has*, *how those screens bind to the
 > existing C# systems*, and *the visual language* they are all drawn in.
@@ -16,12 +20,12 @@
 
 ## 0. One-paragraph pitch
 
-You play a witch running a potion shop on the edge of a cursed forest. Each **day**
-has three phases: **Morning** you race the clock across four crafting stations to
-brew elemental bombs; **Afternoon** those exact bombs arm hired adventurers who
+You play a witch running a potion shop on the edge of a forest. Each **day**
+has three phases: **Morning** you race the clock across the benches (five on the
+first road, seven from the second) to brew elemental bombs; **Afternoon** those exact bombs arm hired adventurers who
 auto-battle through one of five elemental biomes; **Evening** you spend the loot on
-shop upgrades and adventurers, and read the visual diary that unravels why you
-cursed someone you love. Craft quality (0–100) is the spine: it directly scales
+shop upgrades and adventurers, and read the visual diary that unravels what really
+happened to your sibling. Craft quality (0–100) is the spine: it directly scales
 afternoon damage, payout, and elemental effectiveness.
 
 ---
@@ -32,7 +36,7 @@ afternoon damage, payout, and elemental effectiveness.
         ┌──────────── DAY N ────────────┐
         │                               │
   MORNING (shop)  ──►  AFTERNOON (expedition)  ──►  EVENING (management + story)
-  4 stations,          auto-battler, 1 biome,       report → shop → roster → diary
+  5 to 7 benches,      auto-battler, 1 biome,       report → shop → roster → diary
   beat the clock       your potions = the ammo      → sleep (save) → DAY N+1
         │                               │
         └────────── quality 0–100 is the through-line ──────────┘
@@ -42,12 +46,13 @@ afternoon damage, payout, and elemental effectiveness.
 1. **The craft *is* the build.** Every morning decision is legible in the afternoon fight. No abstract "score" — you watch your sloppy Okay-grade Firebloom do visibly less.
 2. **Frantic hands, calm mind.** Morning is twitchy (stir, chop, time the dryer). Afternoon is spectator-strategic (you set it up, then read it). Evening is quiet.
 3. **Everything is drawn.** All art is self-made pixel art. The story is never a text wall — it assembles visually in the diary.
-4. **Readable systems.** The AI, the elemental matrix, and the quality bands are surfaced in the UI, not hidden. A curious player can open the reasoning inspector and see *why* the adventurer threw water.
+4. **Readable systems.** The AI, the elemental matrix, and the quality bands are surfaced in the UI, not hidden. A line in the HUD names each throw; the full reasoning inspector is not built.
 
 ### 1.1 Idea: hiring & raising heroes `[idea]`
 
-> **Status: concept only.** Not implemented and not scheduled in `ROADMAP.md`.
-> It describes where the game wants to go; the details are expected to change.
+> **Status: partly built.** Hiring, levels (1 to 5), an element perk and three fighting
+> styles (Skirmisher, Marksman, Bulwark) are in the game. Personalities, traits picked
+> at milestones, wages and loyalty are still ideas.
 
 **Core idea.** Adventurers aren't interchangeable carriers for your potions.
 They're people you *choose* and *grow*. **Your potions + their skills = the fight.**
@@ -101,19 +106,20 @@ They're people you *choose* and *grow*. **Your potions + their skills = the figh
 ### 2.1 Elements
 `ElementType { Nature=0, Fire=1, Water=2, Poison=3, Arcane=4 }` (fixed order — matrix indexes it).
 
-Effectiveness wheel (attacker ► defender = ×2; reverse = ×0.5):
+Effectiveness wheel (attacker ► defender = ×2; inside the three-way core the reverse is ×0.5):
 - **Fire ► Nature ► Water ► Fire** (rock-paper-scissors core)
-- **Poison ► Nature** (secondary)
-- **Arcane ► Poison** (boss-tier)
+- **Poison ► Nature** and **Arcane ► Poison** are ×2 one way only; the reverse is ×1
 - Everything else ×1.
 
 ### 2.2 Quality → combat (the `CombatQuality` contract)
-| Band | Score | Damage | Payment | Elemental bonus | Extra |
-|---|---|---|---|---|---|
-| **Perfect** | 95–100 | ×1.20 | ×1.00 | on | + gold tip |
-| **Great** | 80–94 | ×1.00 | ×1.00 | on | — |
-| **Okay** | 60–79 | ×0.75 | ×0.70 | on | — |
-| **Poor** | < 60 | ×0.50 | ×0.40 | **off** | — |
+| Band | Score | Damage | Blast | Flasks | Payment | Elemental bonus | Extra |
+|---|---|---|---|---|---|---|---|
+| **Perfect** | 95–100 | ×1.20 | ×1.25 | 32 | ×1.00 | on | + gold tip |
+| **Great** | 80–94 | ×1.00 | ×1.00 | 28 | ×1.00 | on | — |
+| **Okay** | 60–79 | ×0.75 | ×0.90 | 27 | ×0.70 | on | — |
+| **Poor** | < 60 | ×0.50 | ×0.80 | 20 | ×0.40 | **off** | — |
+
+An order starts at 25 and moves both ways as it is worked.
 
 > **Resolved (reviewer round 3):** `Systems.QualityTier` (an older 3-band enum)
 > is **deleted** — ROADMAP 0.14. Everything the player sees is the 4-band
@@ -122,20 +128,19 @@ Effectiveness wheel (attacker ► defender = ×2; reverse = ×0.5):
 > at 25, not 100.
 
 ### 2.3 The five biomes (`BiomeData`)
-| # | Biome | Theme element | Role | Boss |
+| # | Biome | Theme element | Waves | Guardian |
 |---|---|---|---|---|
-| 1 | Whispering Woods | Nature | Tutorial | — |
-| 2 | Cinder Peaks | Fire | — | — |
-| 3 | Frostbite Caverns | Water | — | — |
-| 4 | Venom Swamp | Poison | — | — |
-| 5 | The Coven's Peak | Arcane | Finale | **The Coven Matriarch** (HP 520, HFSM: Neutral / Enraged / ElementalWard / Recovering) |
+| 1 | Whispering Woods | Nature | 4 | none |
+| 2 | Cinder Peaks | Fire | 3 | The Elder Woodwose |
+| 3 | Frostbite Caverns | Water | 4 | The Woodwose, Returned |
+| 4 | Venom Swamp | Poison | 4 | The Broken Woodwose |
+| 5 | The Coven's Peak | Arcane | 5 | The Coven Matriarch |
 
-Each biome = warm-up → N monster waves → optional boss → win/lose (`ExpeditionManager`).
+Each biome = warm-up → monster waves → optional guardian → win/lose (`ExpeditionManager`).
 
 ### 2.4 Day phases
-`Morning → Afternoon → Evening → (save) → next day`. Currently there is **no orchestrator**
-tying these together (see gaps). Design introduces `GameLoopManager` owning
-`GamePhase { Boot, MainMenu, Morning, Afternoon, Evening, DayTransition }`.
+`DayIntro → Morning → Handoff → Afternoon → Evening → BiomeMap → (save) → next day`.
+`GameLoopManager` owns the phase.
 
 ### 2.5 Time model (authoritative — resolves reviewer C2)
 One rule, everywhere:
@@ -201,7 +206,9 @@ a dead manager (reviewer X5).
 
 ---
 
-## 4. Current UI state (why we are remaking it)
+## 4. UI state before the rebuild (history)
+
+> Kept as history: none of this is true any more.
 
 - **1 scene** (`SampleScene`, default), **0 prefabs**, **0 sprites**. Placeholder
   discs/diamonds baked at runtime by `PlaceholderArt`.
@@ -343,6 +350,8 @@ Each spec: **purpose · layout · components · data binding · states · motion
 - **Motion/audio:** logo ember-particle assemble; single `witch` chord.
 
 ### 7.2 Main Menu
+> Replaced by the title screen of 0.1.2, §12.8.
+
 - **Purpose:** entry point.
 - **Layout:** left third = vertical button stack (`CONTINUE`, `NEW GAME`,
   `SETTINGS`, `CREDITS`, `QUIT`); right two-thirds = parallax cottage-interior
@@ -472,6 +481,8 @@ Each spec: **purpose · layout · components · data binding · states · motion
 - **Motion/audio:** monster chips slide in staggered; `ui.confirm` on accept.
 
 #### 7.6.2 Prep station
+> Replaced by §12.2 and §12.7, like the two stations after it.
+
 - **Purpose:** turn raw herbs into processed reagents — the time-management beat.
 - **Layout:**
   - **Herb shelf (left):** owned `HerbData` as draggable jars (`InventoryManager`),
@@ -749,8 +760,7 @@ Persistent chrome: the cottage at night (warm light), a top tab strip
   §9).
 
 ### 7.13 Credits
-- Scrolling pixel credits over cottage art. Explicit **"All art, music and sound
-  created in-house"** banner (Assets rubric emphasis). Lists tools used.
+- A card with the credits and the tools used.
 
 ### 7.14 Global systems (not screens)
 - **Toasts:** top-right stack, 3s, for "Order sealed", "Upgrade bought", "New
@@ -839,7 +849,10 @@ in §7 screen bindings):**
 
 ---
 
-## 10. Open design questions (carried into review)
+## 10. Open design questions (answered)
+
+Each fighter orders one flask a day and they are brewed side by side (§12.6). Expeditions
+are watched, with speed and pause. The diary has twelve pages (§12.5). As first asked:
 
 1. **One potion/day or a queue?** v1 = one order/day for tutorial clarity;
    *Bigger Cauldron* upgrade → 2/day. Multi-adventurer arming gated behind roster
@@ -857,6 +870,9 @@ party size (§7.7), scene layout (§11), `QualityTier` → deleted in favour of
 ---
 
 ## 11. Scene & world layout (resolves reviewer W3 + W-R2d)
+
+> **As built:** one scene, `Boot.unity`. The managers, the shop and the expedition are
+> GameObject roots that `GameLoopManager` creates and destroys. The plan was:
 
 **Three additive scenes** — simpler to reason about than one offset mega-scene
 (no shared physics space, no camera-culling / light-bleed surprises, no stray
@@ -917,11 +933,12 @@ an older section above, this one wins.
 
 ### 12.2 The benches (morning)
 Scoring caps live in `Data/QualityBudget` (a flawless morning is 115 points, and
-the harness asserts it). The benches run left to right: Counter, **Malting**,
-Prep, Cauldron, Bottling — and a flask cannot skip one (§12.6).
+the harness asserts it). The benches run in order: Counter, **Steep**,
+**Kiln**, Prep, Cauldron, Bottling, **Delivery**, and a flask cannot skip one (§12.6).
+Steep and Kiln are the two halves of malting.
 - **Malting:** pour grain into the steeping jar to the line (a `BuoyancyEffector2D`
   water: sound grain sinks, husks float and are skimmed), steep it, turn the
-  sprouting bed when it asks, then dry it in the kiln, holding the heat in its band
+  sprouting bed when it asks, scoop it out for the kiln and dry it there, holding the heat in its band
   with logs (an `AreaEffector2D` of hot air lifts the grain as it heats). The malt's
   quality is the brew's enzymes: it sets how fast the herbs dissolve in the pot.
 - **Prep:** leaves are thrown into the mortar on ballistic arcs (click, or drag
@@ -932,7 +949,7 @@ Prep, Cauldron, Bottling — and a flask cannot skip one (§12.6).
   bowl's floor). Too hard throws a leaf out. The bowl is drawn in three-quarter view, so its inside
   is foreshortened (`PrepBench.ToView`): a leaf on the floor of the physical bowl
   is drawn inside the mouth, with the near lip over its lower half.
-- **Cauldron:** the band is the **stir speed** itself, and it drifts. Too slow (or
+- **Cauldron:** the brew has momentum (§12.8). The band is the **swirl's speed**, and it drifts. Too slow (or
   stopped) and the brew sticks to the bottom and then burns there — it darkens,
   smokes, and costs points every second until the spoon scrapes it clean. Too fast
   and the surface heaves and slops over the rim: one named penalty per spill, and
@@ -949,6 +966,8 @@ Prep, Cauldron, Bottling — and a flask cannot skip one (§12.6).
   A cork on a `SliderJoint2D` seats on the beat — the joint holds it on the neck's
   axis and a world-space drive presses it home, because a slider auto-configures
   its own angle and will not take the one you set.
+- **Delivery:** every sealed flask waits on a tray and is dragged to the fighter it was
+  brewed for. Nothing is scored here.
 
 ### 12.3 Guardians
 - **Rig:** `BossVisual` builds the rig from `BossArt` parts on an unscaled physics
@@ -962,13 +981,13 @@ Prep, Cauldron, Bottling — and a flask cannot skip one (§12.6).
 - **Phases:** Neutral, Enraged, Ward and Recovering, scored with IAUS as before.
   `MoveSpeedMultiplier` is read.
 - **Health:** authored for a party of three (`BossDefinition.HealthFor`). The
-  Woodwose uses the shared scale — 0.32 / 0.66 / 1 / 1.3 of it for one to four
-  heroes — so one fighter can still clear the Woods. The Matriarch has her own,
-  0.75 / 0.85 / 1 / 1.2: the last road is not meant to be carried by one fighter.
+  Woodwose of the Peaks uses the shared scale, 0.32 / 0.66 / 1 of it for one to three
+  heroes, so one fighter can still clear that road. Its two returns and the Matriarch
+  use 0.75 / 0.85 / 1: those roads are not meant to be carried by one fighter.
 
 | Guardian | HP (x3) | Attacks |
 |---|---|---|
-| Elder Woodwose (Nature) | 1500 | Bramble Swipe, Thorn Volley, Root Slam, Briar Pulse |
+| Elder Woodwose (Nature): Peaks / Caverns / Swamp | 1500 / 900 / 1700 | Bramble Swipe, Thorn Volley, Root Slam, Briar Pulse |
 | Coven Matriarch (Arcane) | 1250 | Hex Volley, Hex Storm, Coven Slam, Sundering Ring, Ward Pulse |
 
 A guardian belongs to its road (`BiomeData.Boss`), not to a day. The Woods have none,
@@ -993,26 +1012,26 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   resolve-once block (`RunState.storyFlags`, saved), and cleared only once watched.
   If the game closes mid-scene, it replays at the next Day Intro. The credits set
   `endingSeen` and the epilogue flag.
-- **Diary.** Eleven pages; the ids `diary_00`, `diary_ww` and `diary_perfect` are
+- **Diary.** Twelve pages; the ids `diary_00`, `diary_ww` and `diary_perfect` are
   kept for old saves. Unlocks: BiomeCleared, FirstPerfectPotion, BossDefeated,
   StoryFlag. A toast announces pages of the live run only.
-- **Voices.** Veil's and Mira's Counter lines follow the roads cleared. The music
-  is the kettle-charm lullaby (minor), a reveal drone, and the lullaby in major for
-  the ending.
+- **Voices.** Veil's and Mira's Counter lines follow the roads cleared. Story
+  scenes and the ending have their own tracks (§12.8).
 
 ### 12.6 One flask per fighter, the upgrades, and the difficulty curve (2026-09-23)
 - **Every fighter orders their own flask.** The fighters going out today come to
   the Counter in roster order, and each takes a job (`ContractBoard.Offers`: the
   standing order, a Guild commission, or their own element). Each job becomes an
-  `ActiveOrder` in `CraftingManager.Orders`, with a `BrewStage` (Malting, Prep,
-  Cauldron, Bottling, Done). Each bench works the oldest order waiting at its stage
+  `ActiveOrder` in `CraftingManager.Orders`, with a `BrewStage` (Steep, Kiln, Prep,
+  Cauldron, Bottling, Delivery, Done). Each bench works the oldest order waiting at its stage
   by itself, so the benches run side by side: one fighter's grain dries in the
   kiln while the next one's leaves are ground. A flask cannot skip a stage. The
   morning clock grows by 135 s for each fighter after the first. Each fighter is
   paid for their own job, and the Evening lists them one by one.
 - **Hiring is the only gate on the party.** A hire goes out the next day, after
   the fighters already hired; no upgrade sells party slots. The cap is
-  `RunState.MaxParty` = 4. Hiring still needs the Woods cleared once.
+  `RunState.MaxParty` = 3: the Rookie, Mira Thorn and Otho Vance. Hiring still needs the
+  Woods cleared once.
 - **Bench upgrades** rebuild a bench. It looks different the next morning, and the
   first visit announces it (a "NEW" banner and gold sparks, once, via
   `RunState.seenUpgrades`). The Evening's Upgrades tab shows each one as a card
@@ -1020,12 +1039,12 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
 
   | Upgrade | Bench | What changes |
   |---|---|---|
-  | Clockwork Stirrer (220 g) | Cauldron | Copper pot with a wind-up paddle: brews by itself while you work elsewhere, at 0.8× pace and ¾ of the brew bonus |
-  | Draught Kiln (170 g) | Malting | Stokes itself to hold the heat band; dries a quarter faster |
-  | Steeping Vat (120 g) | Malting | Soak and sprouting run about a third faster |
-  | Drying Rack (110 g) | Prep | No wilted leaves; every leaf one potency plumper |
-  | Brass Mortar (100 g) | Prep | The clean-strike band is a third wider |
-  | Glass Funnel (90 g) | Bottling | A wider line to pour to |
+  | Drying Rack (80 g) | Prep | No wilted leaves, and every one sound and potent |
+  | Auto Doser (356 g) | Bottling | A copper tank measures the brew to the line |
+  | Auto Crusher (358 g) | Prep | A brass ram strikes the leaves, clean every time |
+  | Clockwork Stirrer (360 g) | Cauldron | A paddle stirs the whole brew the right way, for 90 % of its points |
+  | Draught Kiln (362 g) | Kiln | Keeps its own fire in the band and dries a quarter faster |
+  | Turning Vat (364 g) | Steep | Seals at the line, skims the husks and turns the bed |
 
 - **Road upgrades** go out with the party, in two tiers (a second-tier upgrade
   needs its first): Heavier Flasks → Tempered Glass (+25% damage each), Spare
@@ -1066,10 +1085,12 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   | Bench | What the hand does |
   |---|---|
   | Counter | Drags a job tag onto the order book (a click still takes it) |
-  | Malting | Holds the sack to pour, carries the lid onto the jar, clicks husks out, clicks the jar to turn the bed, carries the malt to the kiln tray, carries logs to the firebox |
+  | Steep | Holds the sack to pour, carries the lid onto the jar, clicks husks out, clicks the jar to turn the bed, scoops the malt into its sack |
+  | Kiln | Carries the sack to the kiln tray and logs to the firebox |
   | Prep | Throws leaves into the bowl, presses and releases the pestle |
-  | Cauldron | Circles over the pot in the day's direction |
+  | Cauldron | Pushes the brew round in arcs, in the day's direction |
   | Bottling | Drags the ladle down to pour, carries the cork from its dish to the neck, drags the matching label tag onto the flask |
+  | Delivery | Drags each flask to the fighter who ordered it |
 
 - **Level is the road, not the day.** `Data/Complexity.Level` is the target
   road's index, so replaying a road keeps its complexity and only the next road
@@ -1077,10 +1098,10 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
 
   | Level | Benches | Recipes | Also |
   |---|---|---|---|
-  | 0 (Woods) | Counter, Prep, Cauldron, Bottling | 2 leaves | one job on the board, malt comes from the miller, labels are pre-stuck |
-  | 1 (Peaks) | + Malting, + labels | 3 leaves | two jobs, no husks, the bed turns itself |
+  | 0 (Woods) | Counter, Prep, Cauldron, Bottling, Delivery | 2 leaves | one job on the board, malt comes from the miller, labels are pre-stuck |
+  | 1 (Peaks) | + Steep and Kiln, + labels | 3 leaves | two jobs, no husks, the bed turns itself |
   | 2 (Caverns) | everything | 3 leaves | three jobs, husks to skim, the bed to turn, the stir can run counter-clockwise |
-  | 3, 4 | everything | 4 and 5 leaves | a longer morning (+40 s per level) |
+  | 3, 4 | everything | 4 and 5 leaves | the morning is 40 s longer per level, from the Peaks on |
 
   A step that is not taught yet pays its points automatically, so scores compare
   across levels. Each element has four recipes, one per tier
@@ -1093,11 +1114,44 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   circle takes clicks; three clicks on the dark skip the lesson. If the lesson's
   bench is not open, the circle first points at it on the rail. While a lesson is
   up the morning clock runs at a third of its speed. Day one teaches the job, the
-  leaves, the pestle, the stir, the pour, the cork and the send; day two the sack,
+  leaves, the pestle, the stir, the pour, the cork, the delivery and the send; day two the sack,
   the lid, the kiln, the logs and the label; day three skimming, turning and the
   reversed stir.
 - **The party waits for every flask.** Send to expedition stays locked until every
-  order is sealed and labelled (`MorningScreen.ReadyToSend`). When the clock runs
+  order is sealed, labelled and handed over (`MorningScreen.ReadyToSend`). When the clock runs
   out the party still leaves with whatever is ready.
-- **Longer roads.** Each road has one more wave, reusing its own monsters: 4, 4, 5,
-  6 and 5 waves.
+- **Longer roads.** Waves per road: 4, 3, 4, 4 and 5, with a guardian after the last
+  wave everywhere but the Woods.
+- **One purse.** The party is paid the average of its contracts, times 1, 1.8 or 2.6 for
+  one, two or three fighters. A win adds up to 25 % for the morning time left over.
+
+### 12.8 Momentum, green zones, the title screen and the music (0.1.2)
+- **The brew has momentum.** The swirl is a `Rigidbody2D` turning in place. The spoon
+  drives it with torque when it moves faster than the brew or against it; between pushes
+  it coasts and slows to a stop. The band, the sticking, the slopping and the recipe's
+  direction all read the swirl, not the hand. The gauge shows which way to turn and
+  warns before the brew sticks or slops.
+- **Green and yellow.** Every bench gauge has a green middle and yellow round it
+  (`QualityBudget.GreenShare`). A step in the green pays its best, one in the yellow its
+  least, and outside the band is a mistake. Where a bench pays as it goes (brew, kiln) a
+  moment in the yellow is worth half. The green is 45 % of the half-band on the Woods and
+  30 % from the Peaks on. The machines hold the green.
+- **The title screen.** The shop fills the screen with Nell and the fighters. A card shows
+  where the last run stands (day, road, gold) and continues it in one click, with the
+  other saves a link away. New game, Settings, Credits and Quit are light rows.
+- **The story's pictures.** The diary's road pages show the people in them, Nell climbs
+  to the summit behind her fighters, and one proportion is used for Nell and the fighters
+  everywhere.
+- **Music.** `AudioManager` plays one track per moment from `Assets/Resources/Music`
+  (title, shop, evening, the five roads, the two guardians, defeat, story, ending) and
+  crossfades between them. A missing file falls back to a synthesised bed. The effects
+  and the Animalese voices are synthesised.
+- **Fixes.** The cork lesson follows the cork after a missed seal, a handed flask hangs at
+  the fighter's waist, and the kiln charges "gone cool" only after it has been warm.
+- **The editor** opens `Boot.unity` when it would have started on an empty scene
+  (`Editor/OpenBootScene`).
+- **Known limits.** A guardian's ward blocks the counter of the element that triggered it
+  (heavy Fire raises a Water ward), so the flasks that triggered it still land in full.
+  Each fighter carries one kind of flask, so the AI picks targets, not flasks. Throws are
+  not aimed ahead of a moving monster. Cluster size and closing speed are worked out for
+  each throw but no consideration scores them.

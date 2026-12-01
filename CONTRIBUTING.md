@@ -10,6 +10,12 @@ Open an issue with the **Bug report** template. Say what you did, what you expec
 %USERPROFILE%\AppData\LocalLow\Alchemists Arsenal Team\AlchemistsArsenal\Player.log
 ```
 
+On Linux it is:
+
+```
+~/.config/unity3d/Alchemists Arsenal Team/AlchemistsArsenal/Player.log
+```
+
 Include the game version (it's on the [Releases](../../releases) page you downloaded from).
 
 ## Suggesting something
