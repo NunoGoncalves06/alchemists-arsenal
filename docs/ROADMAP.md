@@ -7,6 +7,23 @@
 
 ---
 
+## Where it stands: 0.1.2 (2026-12-01)
+
+Phase 0 and the phases after it are built, some of them differently from the plan below;
+`DESIGN.md` §12 says how. The tables below are the original plan, kept as a record.
+
+| Version | Date | What it brought |
+|---|---|---|
+| 0.1.0 | 2026-11-14 | First playable build: five roads, the story, the diary, three save slots |
+| 0.1.1 | 2026-11-14 | Linux build, bundled fonts |
+| 0.1.2 | 2026-12-01 | Cauldron momentum, green zones, title screen, diary pictures, tutorial fixes |
+
+Not built: the reasoning inspector (2.13), the text-size control (5.4; the value is read but
+no screen sets it), the growing boss sketch (3.4) and an installer test on a clean PC (5.5;
+releases ship as a zip and a tar.gz). Open work is in `DESIGN_GAPS.md`.
+
+---
+
 ## DONE ✅ (in `git`, verified compiling)
 
 | # | What | Commit | Acceptance |
@@ -19,8 +36,8 @@
 | D6 | **Playable expedition slice** — `ExpeditionBootstrap` (code-assembles arena), `ExpeditionManager`, `MonsterSpawner`, `DefaultExpeditionData`, `BiomeData`/`AdventurerData` SOs, `PlaceholderArt`, `OnGUI` HUD | `8de2778` | drop `ExpeditionBootstrap` on empty scene, press Play → real fight, `ExpeditionSimulationTest` win/lose |
 | D7 | Reviewer round (adversarial + persona) findings addressed — decisive transitions, wave timeout, bootstrap split | `da61104` | re-review verdict CONCERNS (no criticals) |
 | D8 | Combat/station/boss `ScriptableObject` assets generated + tracked | `d6534a7`, `a4f63c6` | assets in `Assets/ScriptableObjects/` |
-| D9 | Inno Setup installer `installer/AlchemistsArsenal.iss` + `EXPEDITION_SETUP.md` | `8de2778` | `[6]` (packaging half) |
-| D10 | **This design pass** — `DESIGN.md`, `DESIGN_GAPS.md`, `ROADMAP.md`, `DESIGN_REVIEW_LOG.md`, design canvas artifact | _this branch_ | docs reviewed through 2 reviewer rounds |
+| D9 | Inno Setup installer `installer/AlchemistsArsenal.iss` | `8de2778` | `[6]` (packaging half) |
+| D10 | **This design pass** — `DESIGN.md`, `DESIGN_GAPS.md`, `ROADMAP.md` | _this branch_ | docs reviewed |
 
 ---
 

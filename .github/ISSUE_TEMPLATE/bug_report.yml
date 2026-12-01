@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Game version
-      description: The release you downloaded, for example 0.1.0.
+      description: The release you downloaded, for example 0.1.2.
     validations:
       required: true
   - type: textarea
@@ -27,9 +27,9 @@ body:
     id: log
     attributes:
       label: Screenshot or log
-      description: Paste a screenshot, or attach Player.log from %USERPROFILE%\AppData\LocalLow\Alchemists Arsenal Team\AlchemistsArsenal\
+      description: Paste a screenshot, or attach Player.log, from %USERPROFILE%\AppData\LocalLow\Alchemists Arsenal Team\AlchemistsArsenal\ on Windows or ~/.config/unity3d/Alchemists Arsenal Team/AlchemistsArsenal/ on Linux
   - type: input
     id: system
     attributes:
-      label: Windows version and graphics card
-      placeholder: Windows 11, GeForce GTX 1060
+      label: System and graphics card
+      placeholder: Windows 11 or Ubuntu 22.04, GeForce GTX 1060
