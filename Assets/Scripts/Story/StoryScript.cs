@@ -166,8 +166,27 @@ namespace AlchemistsArsenal.Story
 
         // -------------------------------------------------------------- reveal
 
-        public static readonly Cutscene Reveal = Cutscene.Create("reveal", "Behind the Mask", StoryMusic.Reveal, new[]
+        private static Cutscene _reveal;
+        private static string _revealFor;
+
+        /// <summary>The reveal, with the fighters this run hired climbing ahead of Nell (built once per roster).</summary>
+        public static Cutscene RevealFor(Core.RunState s)
+        {
+            string key = string.Join(";", PartyIds(s));
+            if (_reveal != null && _revealFor == key) return _reveal;
+            _revealFor = key;
+            return _reveal = Cutscene.Create("reveal", "Behind the Mask", StoryMusic.Reveal, new[]
             {
+                // How Nell is on the summit at all: she climbed behind her fighters for the last road.
+                Tell("summit", "I could not wait at the counter for the last road.",
+                    With(Party(s, 0.12f, 0.5f, -0.08f, ActorMotion.Breathe, enterBy: 0.32f, delayStep: 0.2f),
+                        A("nell_flask", 0.24f, 0.12f, fromX: -0.1f, delay: 0.7f, scale: WideShot)))
+                    .WithFx(ShotFx.Motes).Pan(-0.06f, 0.02f, 1.04f, 1.1f),
+                Tell("summit", "I climbed behind my fighters with the cure in my arms, and reached the top as she fell.",
+                    With(Party(s, 0.12f, 0.52f, -0.08f, ActorMotion.Still),
+                        A("matriarch_crown", 0.72f, 0.16f, ActorMotion.Tremble, rotation: -12f, scale: WideShot),
+                        A("nell_flask", 0.28f, 0.12f, fromX: 0.18f, scale: WideShot)))
+                    .WithFx(ShotFx.Flash).Pan(0.02f, 0.06f, 1.08f, 1.16f),
                 Tell("summit", "Her mask broke along the old crack. The face behind it was one I had watched grow old.",
                     A("matriarch_crown", 0.68f, 0.13f, ActorMotion.Still, rotation: -28f), A("mask_l", 0.4f, 0.14f, ActorMotion.Still, rotation: 18f),
                     A("mask_r", 0.6f, 0.16f, ActorMotion.Still, rotation: -12f), A("mask_chin", 0.51f, 0.1f, ActorMotion.Still, rotation: 70f),
@@ -196,6 +215,7 @@ namespace AlchemistsArsenal.Story
                     A("ysolde", 0.56f, 0.22f, ActorMotion.FadeOut), A("nell_flask", 0.3f, 0.12f))
                     .WithFx(ShotFx.Motes).Pan(0.03f, 0.03f, 1.1f, 1.04f),
             });
+        }
 
         // -------------------------------------------------------------- ending
 
@@ -205,17 +225,55 @@ namespace AlchemistsArsenal.Story
         /// </summary>
         public static CutsceneActor[] RosterHeroes(Core.RunState s, bool staggered)
         {
-            var ids = new System.Collections.Generic.List<string> { "rookie" };
-            if (s != null && s.roster != null)
-                foreach (var h in s.roster)
-                    if (h != null && (h.portraitId == "herbalist" || h.portraitId == "merchant") && !ids.Contains(h.portraitId))
-                        ids.Add(h.portraitId);
+            var ids = PartyIds(s);
             var actors = new CutsceneActor[ids.Count];
             for (int i = 0; i < ids.Count; i++)
                 actors[i] = A("hero_" + ids[i], 0.62f - 0.08f * i, HeroFloor, ActorMotion.Still, scale: 2f, tint: Backlit,
                     delay: staggered ? 0.15f * (ids.Count - 1 - i) : 0f);
             return actors;
         }
+
+        /// <summary>The fighters this run has: the Rookie always, then each hire the art knows.</summary>
+        public static System.Collections.Generic.List<string> PartyIds(Core.RunState s)
+        {
+            var ids = new System.Collections.Generic.List<string> { "rookie" };
+            if (s != null && s.roster != null)
+                foreach (var h in s.roster)
+                    if (h != null && (h.portraitId == "herbalist" || h.portraitId == "merchant") && !ids.Contains(h.portraitId))
+                        ids.Add(h.portraitId);
+            return ids;
+        }
+
+        /// <summary>
+        /// A fighter sprite is 18 px tall and centred (its feet on its last row), so it
+        /// stands on a floor when lifted by half its height times its scale. Everywhere,
+        /// Nell (48 px with her hat) stands <see cref="NellOverFighter"/> times a fighter.
+        /// In a cutscene a fighter at scale 1 is the size it fights at (about 12 % of the
+        /// screen's height), so where Nell climbs with them she is drawn at
+        /// <see cref="WideShot"/>; the diary's smaller picture draws them at
+        /// <see cref="DiaryFighter"/> to keep that size on screen.
+        /// </summary>
+        public static float FighterFeet(float floor, float scale) => floor + 9f * scale / 108f;
+        public const float NellOverFighter = 1.25f;
+        private const float WideShot = 18f * NellOverFighter / 48f;
+        private const float DiaryFighter = 1.25f;
+
+        /// <summary>This run's fighters in a row on <paramref name="floor"/>, the first at <paramref name="x"/>.</summary>
+        private static CutsceneActor[] Party(Core.RunState s, float floor, float x, float step, ActorMotion motion,
+            bool flip = false, float? enterBy = null, float delayStep = 0f, float scale = 1f)
+        {
+            var ids = PartyIds(s);
+            var actors = new CutsceneActor[ids.Count];
+            for (int i = 0; i < ids.Count; i++)
+            {
+                float at = x + step * i;
+                actors[i] = A("hero_" + ids[i], at, FighterFeet(floor, scale), motion, flip,
+                    fromX: enterBy.HasValue ? at - enterBy.Value : (float?)null, scale: scale, delay: delayStep * i);
+            }
+            return actors;
+        }
+
+        private static Core.RunState Live => Core.SaveSystem.Instance != null ? Core.SaveSystem.Instance.State : null;
 
         private static CutsceneActor[] With(CutsceneActor[] heroes, params CutsceneActor[] others)
         {
@@ -282,13 +340,14 @@ namespace AlchemistsArsenal.Story
         {
             "diary_00" => Picture("shop_night", ShotFx.Motes,
                 A("kettle_glow", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor, ActorMotion.Still), A("tam_asleep", 0.66f, 0.333f)),
-            "diary_ww" => Picture("woods", ShotFx.Fireflies),
+            "diary_ww" => Picture("woods", ShotFx.Fireflies, Party(Live, 0.12f, 0.36f, 0.13f, ActorMotion.Breathe, scale: DiaryFighter)),
             "diary_perfect" => Picture("shop_dawn", ShotFx.None,
                 A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell_flask", 0.44f, ShopFloor)),
             "diary_woodwose" => Picture("woods", ShotFx.Fireflies, FallenWoodwose(ActorMotion.Still)),
-            "diary_cinder" => Picture("peak", ShotFx.Embers),
+            "diary_cinder" => Picture("peak", ShotFx.Embers, Party(Live, 0.12f, 0.36f, 0.13f, ActorMotion.Still, scale: DiaryFighter)),
             "diary_frost" => Picture("bedroom", ShotFx.Motes, A("nell", 0.36f, BedFloor, ActorMotion.Still)),
-            "diary_swamp" => Picture("shop_night", ShotFx.None, A("kettle_glow", 0.26f, 0.26f, ActorMotion.Tremble)),
+            "diary_swamp" => Picture("shop_night", ShotFx.None,
+                A("kettle_glow", 0.26f, 0.26f, ActorMotion.Tremble), A("nell", 0.42f, ShopFloor, ActorMotion.Still)),
             "diary_veil" => Picture("shop_dawn", ShotFx.None,
                 A("nell", 0.4f, ShopFloor), A("veil", 0.8f, ShopFloor, flip: true)),
             "diary_mask" => Picture("summit", ShotFx.Motes,
@@ -307,7 +366,7 @@ namespace AlchemistsArsenal.Story
             "opening" => Opening,
             "woodwose" => Woodwose,
             "woodwose_return" => WoodwoseReturn,
-            "reveal" => Reveal,
+            "reveal" => RevealFor(Live),
             "ending" => EndingFor(Core.SaveSystem.Instance != null ? Core.SaveSystem.Instance.State : null),
             "credits" => Credits,
             _ => null,

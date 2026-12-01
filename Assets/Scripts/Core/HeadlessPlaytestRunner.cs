@@ -391,6 +391,26 @@ namespace AlchemistsArsenal.Core
 
                     // Then Delivery: every sealed flask handed to the fighter who ordered it.
                     SwitchMorningTab(morningScreen, "Delivery");
+                    if (day == 1)
+                    {
+                        // A player who wanders off mid-lesson: to Prep and back. The lesson waits for
+                        // them (pointing at the bench on the rail) and is there again on return.
+                        foreach (var step in WaitUntil(() => TutorialManager.CurrentLessonId == "deliver", 4f, "the deliver lesson")) yield return step;
+                        if (_errorCount > 0) yield break;
+                        foreach (string away in new[] { "Prep", "Cauldron", "Bottling" })
+                        {
+                            SwitchMorningTab(morningScreen, away);
+                            foreach (var step in WaitRealtime(0.8f)) yield return step;
+                            if (TutorialManager.CurrentLessonId != "deliver")
+                                Fail($"Tutorial: going to {away} mid-lesson dropped the deliver lesson (now {TutorialManager.CurrentLessonId ?? "none"}).");
+                            SwitchMorningTab(morningScreen, "Delivery");
+                            foreach (var step in WaitRealtime(0.5f)) yield return step;
+                        }
+                        if (TutorialManager.CurrentLessonId != "deliver")
+                            Fail($"Tutorial: back at Delivery after hopping benches, the lesson is {TutorialManager.CurrentLessonId ?? "none"}, not deliver.");
+                        else Log("Tutorial: hopped to Prep, Cauldron and Bottling mid-lesson; the deliver lesson waited and came back.");
+                        if (_errorCount > 0) yield break;
+                    }
                     foreach (var step in DriveDelivery(orders, day)) { if (_errorCount > 0) break; yield return step; }
                     if (_errorCount > 0) yield break;
 
@@ -946,6 +966,15 @@ namespace AlchemistsArsenal.Core
                         foreach (var d in o.deductions)
                             if (d.station == Crafting.SteepBench.Station || d.station == Crafting.KilnBench.Station)
                                 lines.Add($"{d.station} {(d.pointsDelta >= 0 ? "+" : "")}{d.pointsDelta} {d.reason}");
+                        // A kiln still heating up from cold has not "gone cool".
+                        bool warm = false;
+                        foreach (var d in o.deductions)
+                        {
+                            if (d.station != Crafting.KilnBench.Station) continue;
+                            if (d.reason.StartsWith("Kilned")) warm = true;
+                            else if (d.reason.Contains("gone cool") && !warm)
+                                Fail($"Kiln: {o.heroName}'s malt was charged '{d.reason}' before the kiln was ever in the band.");
+                        }
                         Log($"Malting: {o.heroName}'s malt done — quality {o.MaltQuality01:P0} ({o.maltPoints} of {QualityBudget.MaltMax}), flask at {o.qualityScore}. Lines: {string.Join("; ", lines)}");
                     }
                 }
@@ -1014,6 +1043,13 @@ namespace AlchemistsArsenal.Core
                 }
                 if (_errorCount > 0) yield break;
                 Log($"Delivery: {orders.Count} flask(s) handed over, each to the fighter who ordered it.");
+                if (day == 1)
+                {
+                    foreach (var step in WaitUntil(() => TutorialManager.CurrentLessonId == "send", 4f,
+                                 "the tutorial's send lesson once every flask was handed over")) yield return step;
+                    if (_errorCount > 0) yield break;
+                    Log("Tutorial: with every flask handed over, the send lesson came up.");
+                }
                 foreach (var step in Settle($"day{day}_morning_delivery_done")) yield return step;
             }
 
@@ -1280,8 +1316,9 @@ namespace AlchemistsArsenal.Core
                     if (!mix.Ground)
                         Fail($"Prep: the crusher struck {QualityBudget.GrindStrikes - bench.StrikesLeft} of {QualityBudget.GrindStrikes} in 20 s - no action possible, the player is stuck.");
                     int clean = 0;
-                    foreach (var d in order.deductions) if (d.station == "Prep" && d.reason.StartsWith("Clean strike")) clean++;
-                    Log($"Prep: the crusher struck {clean} clean of {QualityBudget.GrindStrikes} by itself, last at {bench.LastStrikeSpeed:0.00} m/s.");
+                    // The machine's promise: every strike dead on the green.
+                    foreach (var d in order.deductions) if (d.station == "Prep" && d.reason.StartsWith("Perfect strike")) clean++;
+                    Log($"Prep: the crusher struck {clean} perfect of {QualityBudget.GrindStrikes} by itself, last at {bench.LastStrikeSpeed:0.00} m/s.");
                     if (clean < QualityBudget.GrindStrikes)
                     {
                         var lines = new List<string>();
@@ -1359,7 +1396,7 @@ namespace AlchemistsArsenal.Core
                         Log($"Prep strike {s + 1}: a leaf moved under the pestle (expected fall {bench.ReleaseDrop:0.00} m, real {bench.LastStrikeFall:0.00} m), so it hit at {measured:0.00} m/s, not the dial's {predicted:0.00}.");
                     if (Mathf.Abs(logged - measured) > 0.051f)
                         Fail($"Prep strike {s + 1}: the pestle hit at {measured:0.00} m/s but the ledger says {logged:0.0} ({ledger}).");
-                    if (!ledger.StartsWith("Clean strike"))
+                    if (!ledger.StartsWith("Clean strike") && !ledger.StartsWith("Perfect strike"))
                         Fail($"Prep strike {s + 1}: let go at {predicted:0.00} m/s, inside the green ({want:0.00}), and was penalised: {ledger}");
                     foreach (var f in Frames(25)) yield return f;
                 }
@@ -1444,11 +1481,12 @@ namespace AlchemistsArsenal.Core
                     Capture($"day{day}{_orderTag}_morning_cauldron_spill");
                     foreach (var f in Frames(40)) yield return f;
 
-                    // Now stop, with the spoon still over the brew: the bottom catches.
+                    // Now stop, with the spoon still over the brew: the swirl coasts down
+                    // from that frantic shove, and then the bottom catches.
                     int before = order.deductions.Count;
-                    for (float t = 0f; t < 6f && !pot.Burning; t += Time.deltaTime) yield return null;
+                    for (float t = 0f; t < 20f && !pot.Burning; t += Time.deltaTime) yield return null;
                     if (!pot.Burning)
-                        Fail($"Six seconds of not stirring never got the bottom burning (scorch {pot.Scorch01:0.00}).");
+                        Fail($"Twenty seconds of not stirring never got the bottom burning (scorch {pot.Scorch01:0.00}).");
                     else
                     {
                         bool charged = false;
@@ -1518,15 +1556,47 @@ namespace AlchemistsArsenal.Core
                     yield break;
                 }
 
+                // Day 1: the brew has momentum. Shove it into the band, take the spoon out of
+                // the pot, and it must keep turning (and brewing) on its own for a while, then
+                // run down: it never finishes the brew alone.
+                if (day == 1 && order.queueIndex == 0)
+                {
+                    for (float t = 0f; t < 1.2f; t += Time.deltaTime)
+                    {
+                        angle += dir * pot.StirBandCentre * 1.1f * pot.FullStirDegPerSec * Time.deltaTime * Mathf.Deg2Rad;
+                        _pointer.World = pot.ToWorld(new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * R * 0.6f);
+                        yield return null;
+                    }
+                    float atRelease = pot.StirRate, progressAtRelease = pot.BrewProgress01, inBandFor = 0f, coast = 0f;
+                    _pointer.World = pot.ToWorld(new Vector2(R * 4f, R * 3f));
+                    bool shotCoast = false;
+                    for (; coast < 12f && pot.StirRate * pot.FullStirDegPerSec > 20f; coast += Time.deltaTime)
+                    {
+                        if (pot.InBand && pot.StirringCorrectly) inBandFor += Time.deltaTime;
+                        if (!shotCoast && coast > 0.6f) { shotCoast = true; Capture($"day{day}{_orderTag}_morning_cauldron_coasting"); }
+                        yield return null;
+                    }
+                    if (inBandFor < 1f)
+                        Fail($"Cauldron: a shove into the band ({atRelease:P0}) coasted in it for only {inBandFor:0.0}s once the spoon was out.");
+                    else if (pot.BrewProgress01 <= progressAtRelease)
+                        Fail("Cauldron: the coasting swirl was in the band but the brew did not advance.");
+                    else if (coast >= 12f)
+                        Fail($"Cauldron: the swirl was still turning ({pot.StirRate:P0}) 12 s after the spoon came out; it must run down.");
+                    else
+                        Log($"Cauldron momentum: shoved to {atRelease:P0}, coasted {inBandFor:0.0}s in the band (brew {progressAtRelease:P0} -> {pot.BrewProgress01:P0}), stopped after {coast:0.0}s.");
+                }
+
                 float elapsed = 0f;
                 bool captured = false;
                 while (!pot.IsBrewComplete && elapsed < 60f)
                 {
-                    // Aim the stir at the middle of the band and correct toward it: too
-                    // slow and it sticks, too fast and it slops.
+                    // Aim the stir round the middle of the band and correct toward it: too
+                    // slow and it sticks, too fast and it slops. A good hand, not a machine:
+                    // it drifts in and out of the green, so the yellow costs it a little.
+                    float half = (pot.MaxOptimalStir - pot.MinOptimalStir) * 0.5f;
                     float power = pot.TooSlow ? pot.MaxOptimalStir
                         : pot.TooFast ? pot.MinOptimalStir
-                        : pot.StirBandCentre;
+                        : pot.StirBandCentre + half * 0.6f * Mathf.Sin(elapsed * 0.9f);
                     angle += dir * power * pot.FullStirDegPerSec * Time.deltaTime * Mathf.Deg2Rad;
                     _pointer.World = pot.ToWorld(new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * R * 0.6f);
                     elapsed += Time.deltaTime;
@@ -1589,6 +1659,8 @@ namespace AlchemistsArsenal.Core
                     if (bench.Fill01 < Crafting.BottlingBench.TargetLow || bench.Fill01 > Crafting.BottlingBench.TargetHigh)
                         Fail($"Bottling: the doser filled the flask to {bench.Fill01:P0}, outside the gold lines.");
                     Log($"Bottling: the doser measured it to {bench.Fill01:P0} by itself.");
+                    if (Crafting.BottlingBench.Funnel && !bench.FillInGreen)
+                        Fail($"Bottling: the doser filled the flask to {bench.Fill01:P0}, off the green: a machine must pour dead on the line.");
                 }
                 bench.PourHeld = !Crafting.BottlingBench.Funnel;
                 // Let go a little early: what is already in the air still lands. One
@@ -1625,6 +1697,31 @@ namespace AlchemistsArsenal.Core
 
                 if (day == 1)
                 {
+                    // A player who grabs the cork as soon as the bench lets them and drops it off the
+                    // middle of the neck: it glances off and waits over the neck. The cork lesson must
+                    // light it there (clicks only go through the light), or the player is stuck.
+                    Vector2 dish = bench.CorkWorld, wide = bench.FlaskMouthWorld + new Vector2(0.5f, 1.1f);
+                    int sealsBefore = bench.SealsLeft;
+                    PhysicsKit.Pointer.Scripted = _pointer;
+                    _pointer.World = dish;
+                    foreach (var f in Frames(2)) yield return f;
+                    _pointer.Press();
+                    for (int i = 0; i <= 20; i++) { _pointer.World = Vector2.Lerp(dish, wide, i / 20f); yield return null; }
+                    _pointer.Release();
+                    foreach (var f in Frames(2)) yield return f;
+                    PhysicsKit.Pointer.Scripted = null;
+                    foreach (var step in WaitRealtime(1.0f)) yield return step;
+                    if (bench.CorkSeated || bench.SealsLeft != sealsBefore - 1)
+                        Fail($"Bottling: a cork dropped 0.5 off the neck should glance off (seated={bench.CorkSeated}, seals {sealsBefore} -> {bench.SealsLeft}).");
+                    foreach (var step in WaitUntil(() => TutorialManager.CurrentLessonId == "cork", 3f, "the cork lesson after a missed seal")) yield return step;
+                    if (_errorCount > 0) yield break;
+                    LessonTarget? lit = null;
+                    foreach (var l in TutorialScript.Lessons) if (l.Id == "cork") lit = l.Where();
+                    if (!lit.HasValue || Vector2.Distance(lit.Value.World, bench.CorkWorld) > lit.Value.WorldRadius)
+                        Fail($"Tutorial: after a missed seal the cork is at {bench.CorkWorld} but the lesson lights {lit?.World} (r {lit?.WorldRadius}): the player cannot click it.");
+                    else Log($"Tutorial: after a missed seal the cork lesson lights the cork where it waits, over the neck ({bench.CorkWorld}).");
+                    Capture("day1_morning_bottling_missed_seal_lesson");
+
                     // The old call still works (the needle runs on real time).
                     for (int guard = 0; guard < 200000 && Mathf.Abs(Crafting.BottlingBench.SealNeedle01() - 0.5f) > 0.02f; guard++)
                         yield return null;
@@ -2038,6 +2135,11 @@ namespace AlchemistsArsenal.Core
                 if (onDisk == null || onDisk.day != day || onDisk.gold != gold || onDisk.contracts.Count != 0)
                     Fail($"Pause: MAIN MENU did not save the run as it was (day {onDisk?.day}, gold {onDisk?.gold}, jobs {onDisk?.contracts.Count}).");
                 if (!ContinueButtonLit()) Fail("Title: CONTINUE stays dark with a save in a slot.");
+                var titleScreen = UIManager.Instance.ScreenOf(ScreenId.MainMenu) as MainMenuScreen;
+                string summary = titleScreen != null ? titleScreen.ContinueSummary : "";
+                if (!summary.StartsWith($"Day {day} ") || !summary.Contains($"{gold} g"))
+                    Fail($"Title: the Continue card reads '{summary}', not day {day} with {gold} g.");
+                else Log($"Title: the Continue card reads '{summary}'.");
 
                 SlotScreen.Open(newGame: false);
                 foreach (var step in Settle("slots_continue")) yield return step;
@@ -3269,6 +3371,15 @@ namespace AlchemistsArsenal.Core
                 DiaryScreen.FromOpeningCinematic = false;
                 UIManager.Instance.Show(ScreenId.Diary);
                 foreach (var step in Settle("after_ending_diary")) yield return step;
+                // The road pages carry a picture of the people in them, not an empty scene.
+                foreach (string page in new[] { "diary_ww", "diary_cinder", "diary_swamp" })
+                {
+                    if (!s.unlockedDiary.Contains(page)) continue;
+                    UIManager.Instance.Show(ScreenId.BiomeMap);
+                    DiaryScreen.OpenEntryId = page;
+                    UIManager.Instance.Show(ScreenId.Diary);
+                    foreach (var step in Settle($"after_ending_{page}")) yield return step;
+                }
                 UIManager.Instance.Show(ScreenId.BiomeMap);
                 foreach (var step in Settle("after_ending_map")) yield return step;
                 UIManager.Instance.Show(ScreenId.MainMenu);
