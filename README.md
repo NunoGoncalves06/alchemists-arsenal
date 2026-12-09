@@ -79,6 +79,10 @@ Open the project in Unity 6000.6. The music and images are in Git LFS, so run `g
 
 Build from **File > Build Profiles** (Windows x64, or Linux x64 with the Linux Build Support module). `tools/release.ps1` builds both, checks that each one starts and publishes the release.
 
+## Credits
+
+The music was generated with Google's generative AI. The pixel art, sound effects and voices were made for this game.
+
 ## License
 
 All rights reserved. You can download and play the game, but the code, art and music may not be reused without permission. See [LICENSE](LICENSE). The fonts (Gelasio, Selawik and Inconsolata) are used under the SIL Open Font License, with their licences in `Assets/Resources/Fonts`.

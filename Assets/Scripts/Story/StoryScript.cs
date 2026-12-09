@@ -326,7 +326,8 @@ namespace AlchemistsArsenal.Story
                 Card("TAM", "who wanted to go somewhere", ShotStyle.Credits, 2.2f),
                 Card("GRANDMOTHER YSOLDE", "who hid a child inside a charm", ShotStyle.Credits, 2.2f),
                 Card("SISTER VEIL · MIRA THORN · THE ELDER WOODWOSE", "and every hero who walked the five roads", ShotStyle.Credits, 2.4f),
-                Card("MADE IN-HOUSE", "the art, the music, the voices and the story were made for this game", ShotStyle.Credits, 2.4f),
+                Card("MADE FOR THIS GAME", "the art, the voices and the story", ShotStyle.Credits, 2.4f),
+                Card("MUSIC", "generated with Google's generative AI", ShotStyle.Credits, 2.4f),
                 Card("THANK YOU FOR PLAYING", "The shop is still open.", ShotStyle.Credits, 2.8f),
             });
 

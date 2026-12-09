@@ -10,7 +10,7 @@
 |---|---|---|
 | 1 | Gameplay and mechanics | Built: a 0 to 100 flask made by hand decides the afternoon's fight |
 | 2 | Story | Built: animated scenes and a twelve-page illustrated diary |
-| 3 | Assets | Sprites and backdrops are drawn in code; effects and voices are synthesised. The music is audio files (see below) |
+| 3 | Assets | Sprites and backdrops are drawn in code; effects and voices are synthesised. The music was generated with Google's generative AI |
 | 4 | Size and levels | Built: five roads, four guardian fights |
 | 5 | Physics | Built: every bench, the thrown flasks, knockback, ice and bog |
 | 6 | Usability | Built: spotlight tutorial, pause, save slots, settings |
@@ -29,4 +29,4 @@
 - **Text size** is read from the settings and no screen sets it.
 - **The boss sketch** that was to grow in the diary is not built.
 - **The installer** script has not been run on a clean PC. Releases are a zip and a tar.gz.
-- **The music's credit.** Say in the credits how the tracks were made.
+- **The music is not self-made.** It is credited as AI-generated; check what the course allows.

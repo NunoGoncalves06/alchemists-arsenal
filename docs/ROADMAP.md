@@ -18,7 +18,8 @@ Phase 0 and the phases after it are built, some of them differently from the pla
 | 0.1.1 | 2026-11-14 | Linux build, bundled fonts |
 | 0.1.2 | 2026-12-01 | Cauldron momentum, green zones, title screen, diary pictures, tutorial fixes |
 
-Not built: the reasoning inspector (2.13), the text-size control (5.4; the value is read but
+Differs from the plan: the music (4.5) was generated with AI, not made by hand, and is credited
+that way. Not built: the reasoning inspector (2.13), the text-size control (5.4; the value is read but
 no screen sets it), the growing boss sketch (3.4) and an installer test on a clean PC (5.5;
 releases ship as a zip and a tar.gz). Open work is in `DESIGN_GAPS.md`.
 

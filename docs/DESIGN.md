@@ -760,7 +760,7 @@ Persistent chrome: the cottage at night (warm light), a top tab strip
   §9).
 
 ### 7.13 Credits
-- A card with the credits and the tools used.
+- A card with the credits and the tools used. It says the music was generated with AI.
 
 ### 7.14 Global systems (not screens)
 - **Toasts:** top-right stack, 3s, for "Order sealed", "Upgrade bought", "New
@@ -1144,7 +1144,9 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   everywhere.
 - **Music.** `AudioManager` plays one track per moment from `Assets/Resources/Music`
   (title, shop, evening, the five roads, the two guardians, defeat, story, ending) and
-  crossfades between them. A missing file falls back to a synthesised bed. The effects
+  crossfades between them. The tracks were
+  generated with Google's generative AI, and the credits say so. A missing file falls
+  back to a synthesised bed. The effects
   and the Animalese voices are synthesised.
 - **Fixes.** The cork lesson follows the cork after a missed seal, a handed flask hangs at
   the fighter's waist, and the kiln charges "gone cool" only after it has been warm.

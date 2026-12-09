@@ -31,7 +31,7 @@ namespace AlchemistsArsenal.UI
             logo.rectTransform.anchorMax = new Vector2(0.9f, 0.48f);
             logo.rectTransform.offsetMin = logo.rectTransform.offsetMax = Vector2.zero;
 
-            var tag = UIFactory.Label(transform, "all art · music · sound made in-house", UITheme.SizeSmall,
+            var tag = UIFactory.Label(transform, "pixel art and sound made for this game · music made with AI", UITheme.SizeSmall,
                 UITheme.TextLow, TextAlignmentOptions.Bottom);
             UIFactory.Stretch(tag.rectTransform, 24f);
         }
@@ -486,9 +486,9 @@ namespace AlchemistsArsenal.UI
                 TextAlignmentOptions.Top);
             UIFactory.Label(v.transform,
                 "A shop-management / auto-battler hybrid.\n\n" +
-                "ALL ART, MUSIC AND SOUND CREATED IN-HOUSE.\n" +
-                "Pixel art, procedural audio, and the Animalese speech synth were made\n" +
-                "for this project — nothing from an asset store.\n\n" +
+                "Pixel art, procedural sound effects and the Animalese speech synth were made\n" +
+                "for this project, with nothing from an asset store.\n\n" +
+                "MUSIC: generated with Google's generative AI.\n\n" +
                 "Built with Unity 6 · Inno Setup installer · 2D physics, IAUS combat AI,\n" +
                 "a hierarchical boss FSM, and a decaying-quality crafting loop.",
                 UITheme.SizeBody, UITheme.TextMid, TextAlignmentOptions.Top);
