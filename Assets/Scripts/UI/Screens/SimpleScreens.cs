@@ -31,7 +31,7 @@ namespace AlchemistsArsenal.UI
             logo.rectTransform.anchorMax = new Vector2(0.9f, 0.48f);
             logo.rectTransform.offsetMin = logo.rectTransform.offsetMax = Vector2.zero;
 
-            var tag = UIFactory.Label(transform, "pixel art and sound made for this game · music made with AI", UITheme.SizeSmall,
+            var tag = UIFactory.Label(transform, "pixel art and sound made for this game. Music made with AI", UITheme.SizeSmall,
                 UITheme.TextLow, TextAlignmentOptions.Bottom);
             UIFactory.Stretch(tag.rectTransform, 24f);
         }
@@ -55,7 +55,7 @@ namespace AlchemistsArsenal.UI
         private StoryStage _keyArt;
         private int _recent = -1;
 
-        /// <summary>The Continue card's summary line ("Day 7 · Cinder Peaks · 245 g"); empty with nothing to continue.</summary>
+        /// <summary>The Continue card's summary line ("Day 7 at Cinder Peaks, 245 g"); empty with nothing to continue.</summary>
         public string ContinueSummary => _card != null && _card.activeSelf && _summary != null ? _summary.text : "";
 
         protected override void Build()
@@ -75,23 +75,27 @@ namespace AlchemistsArsenal.UI
             fade.raycastTarget = false;
             UIFactory.Place(fade.rectTransform, 0.40f, 0f, 0.46f, 1f);
 
-            var title = UIFactory.Title(transform, "Alchemist's Arsenal", UITheme.SizeDisplay, UITheme.Candle);
-            UIFactory.Place(title.rectTransform, 0.05f, 0.80f, 0.62f, 0.93f);
-            _sub = UIFactory.Heading(transform, "brew in the morning · fight in the afternoon · pay the rent at night",
-                UITheme.TextLow);
-            UIFactory.Place(_sub.rectTransform, 0.052f, 0.75f, 0.62f, 0.80f);
+            // the shop's own painted sign carries the name
+            var sign = UIFactory.Panel(transform, UITheme.Madder, "ShopSign");
+            sign.raycastTarget = false;
+            UIFactory.Place(sign.rectTransform, 0.04f, 0.755f, 0.37f, 0.962f);
+            foreach (float x in new[] { 0.14f, 0.86f })
+            {
+                var chain = UIFactory.Panel(sign.transform, UITheme.TextLow, "Chain");
+                chain.raycastTarget = false;
+                UIFactory.Place(chain.rectTransform, x, 1f, x + 0.012f, 1.19f);
+            }
+            var title = UIFactory.Title(sign.transform, "Alchemist's\nArsenal", UITheme.SizeDisplay + 8, UITheme.Candle,
+                TextAlignmentOptions.Center);
+            title.lineSpacing = -8f;
+            UIFactory.Stretch(title.rectTransform, 8f);
+            _sub = UIFactory.Heading(transform, "Brew in the morning, fight in the afternoon, count the coins at night.",
+                UITheme.TextMid);
+            UIFactory.Place(_sub.rectTransform, 0.052f, 0.02f, 0.55f, 0.07f);
 
             // The Continue card: where the last run stands, and one click back into it.
-            var card = UIFactory.Panel(transform, UITheme.Alpha(UITheme.Ink900, 0.9f), "ContinueCard");
+            var card = UIFactory.Panel(transform, UITheme.Parchment, "ContinueCard");
             _card = card.gameObject;
-            var rim = card.gameObject.AddComponent<Outline>();
-            rim.effectColor = UITheme.Alpha(UITheme.Candle, 0.35f);
-            rim.effectDistance = new Vector2(1f, -1f);
-            var edge = UIFactory.Panel(card.transform, UITheme.Candle, "Edge");
-            edge.raycastTarget = false;
-            edge.rectTransform.anchorMin = new Vector2(0f, 0f); edge.rectTransform.anchorMax = new Vector2(0f, 1f);
-            edge.rectTransform.pivot = new Vector2(0f, 0.5f);
-            edge.rectTransform.sizeDelta = new Vector2(4f, 0f); edge.rectTransform.anchoredPosition = Vector2.zero;
             UIFactory.Place(card.rectTransform, 0.05f, 0.56f, 0.36f, 0.72f);
             var inCard = UIFactory.VStack(card.transform, 8f, new RectOffset(22, 22, 18, 18));
             UIFactory.Stretch((RectTransform)inCard.transform);
@@ -107,45 +111,36 @@ namespace AlchemistsArsenal.UI
             // The rest: light rows, an icon and a word each.
             var col = UIFactory.VStack(transform, 6f);
             UIFactory.Place((RectTransform)col.transform, 0.05f, 0.16f, 0.30f, 0.45f);
-            LightButton(col.transform, Art.PixelSprites.Cauldron(), "New game", () => SlotScreen.Open(newGame: true));
-            LightButton(col.transform, Art.ShopArt.Gear(), "Settings", () => UIManager.Instance.Show(ScreenId.Settings));
-            LightButton(col.transform, Art.PixelSprites.Star(), "Credits", () => UIManager.Instance.Show(ScreenId.Credits));
-            LightButton(col.transform, Art.ShopArt.Door(), "Quit", Quit);
+            LightButton(col.transform, Art.RailIcons.NewGame(), "New game", () => SlotScreen.Open(newGame: true));
+            LightButton(col.transform, Art.RailIcons.Settings(), "Settings", () => UIManager.Instance.Show(ScreenId.Settings));
+            LightButton(col.transform, Art.RailIcons.Credits(), "Credits", () => UIManager.Instance.Show(ScreenId.Credits));
+            LightButton(col.transform, Art.RailIcons.Quit(), "Quit", Quit);
 
             _warn = UIFactory.Label(transform, "", 14, UITheme.Danger);
             UIFactory.Place(_warn.rectTransform, 0.05f, 0.08f, 0.38f, 0.14f);
         }
 
-        /// <summary>
-        /// A menu row with no slab behind it: an icon and a word, lit by a candle-coloured
-        /// wash only under the pointer.
-        /// </summary>
+        /// <summary>A menu row: a small nailed plank with an icon and a word.</summary>
         private static Button LightButton(Transform parent, Sprite icon, string text, System.Action onClick, float height = 44f)
         {
-            var img = UIFactory.Panel(parent, UITheme.Alpha(UITheme.Candle, 0.22f), "LightButton");
+            var img = UIFactory.Panel(parent, UITheme.Wood, "LightButton");
             var btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
-            var c = btn.colors;
-            c.normalColor = new Color(1f, 1f, 1f, 0f);
-            c.highlightedColor = Color.white;
-            c.selectedColor = new Color(1f, 1f, 1f, 0f);
-            c.pressedColor = new Color(1f, 1f, 1f, 1.6f);
-            c.fadeDuration = 0.08f;
-            btn.colors = c;
+            UIFactory.BoardStates(btn);
             btn.onClick.AddListener(() => onClick());
             UIFactory.FixedHeight(img.gameObject, height);
 
-            var row = UIFactory.HStack(img.transform, 14f, new RectOffset(10, 10, 0, 0));
+            var row = UIFactory.HStack(img.transform, 12f, new RectOffset(28, 24, 0, 0));   // clear of the nails
             row.childAlignment = TextAnchor.MiddleLeft;
             UIFactory.Stretch((RectTransform)row.transform);
             if (icon != null)
             {
-                var ic = UIFactory.Icon(row.transform, icon, 28f);
+                var ic = UIFactory.Icon(row.transform, icon, 31f);
                 var le = ic.gameObject.AddComponent<LayoutElement>();
-                le.minWidth = le.preferredWidth = 28f; le.minHeight = le.preferredHeight = 28f;
+                le.minWidth = le.preferredWidth = 31f; le.minHeight = le.preferredHeight = 31f;
             }
             var label = UIFactory.Label(row.transform, text, icon != null ? UITheme.SizeHeading : UITheme.SizeSmall + 1,
-                icon != null ? UITheme.Parchment : UITheme.TextLow, TextAlignmentOptions.MidlineLeft, font: UITheme.Display);
+                icon != null ? UITheme.Parchment : UITheme.TextMid, TextAlignmentOptions.MidlineLeft, font: UITheme.Display);
             UIFactory.Flex(label.gameObject, 1f, 0f);
             return btn;
         }
@@ -167,7 +162,7 @@ namespace AlchemistsArsenal.UI
             if (_continue != null) _continue.interactable = latest != null;
             if (latest != null)
             {
-                _summary.text = $"Day {latest.day}  ·  {BiomeLibrary.Name(latest.TargetBiomeIndex)}  ·  {latest.gold} g";
+                _summary.text = $"Day {latest.day} at {BiomeLibrary.Name(latest.TargetBiomeIndex)}, {latest.gold} g";
                 _slotLine.text = $"Saved in slot {_recent + 1}";
                 int saves = 0;
                 for (int i = 0; i < SaveSystem.Slots; i++) if (SaveSystem.Instance.Peek(i) != null) saves++;
@@ -270,14 +265,32 @@ namespace AlchemistsArsenal.UI
         };
 
         /// <summary>A labelled 0..1 slider (shared with the pause menu).</summary>
+        /// <summary>
+        /// A control sits right after its label, so the label keeps one width whatever the
+        /// face's letter widths: the control, and its click area, stay put.
+        /// </summary>
+        private static void PinWidth(TextMeshProUGUI name, string label)
+        {
+            float width = label switch
+            {
+                "Master volume" => 124f, "Music" => 49f, "Sound" => 53f,
+                "Reduce motion" => 126f, "Screen shake" => 107.5f,
+                _ => -1f,
+            };
+            if (width > 0f)
+                name.gameObject.AddComponent<LayoutElement>().preferredWidth = width * Mathf.Max(0.75f, SettingsService.TextScale);
+        }
+
         internal static void Slider(Transform parent, string label, System.Func<float> get, System.Action<float> set)
         {
             var row = UIFactory.HStack(parent, 12f);
             row.gameObject.AddComponent<LayoutElement>().minHeight = 34;
-            UIFactory.Label(row.transform, label, 18, UITheme.Parchment).rectTransform.sizeDelta = new Vector2(240, 30);
+            var name = UIFactory.Label(row.transform, label, 18, UITheme.Parchment);
+            name.rectTransform.sizeDelta = new Vector2(240, 30);
+            PinWidth(name, label);
             var s = new GameObject("Slider", typeof(RectTransform)).AddComponent<Slider>();
             s.transform.SetParent(row.transform, false);
-            var bg = UIFactory.Panel(s.transform, UITheme.Ink700); UIFactory.Stretch(bg.rectTransform);
+            var bg = UIFactory.Panel(s.transform, UITheme.Line); UIFactory.Stretch(bg.rectTransform);   // dark enough to show on wood
             var fill = UIFactory.Panel(s.transform, UITheme.Candle);
             s.fillRect = fill.rectTransform; UIFactory.Stretch(fill.rectTransform);
             s.minValue = 0; s.maxValue = 1; s.value = get();
@@ -290,7 +303,9 @@ namespace AlchemistsArsenal.UI
         {
             var row = UIFactory.HStack(parent, 12f);
             row.gameObject.AddComponent<LayoutElement>().minHeight = 34;
-            UIFactory.Label(row.transform, label, 18, UITheme.Parchment).rectTransform.sizeDelta = new Vector2(300, 30);
+            var name = UIFactory.Label(row.transform, label, 18, UITheme.Parchment);
+            name.rectTransform.sizeDelta = new Vector2(300, 30);
+            PinWidth(name, label);
             Button btn = null;
             void Show()
             {
@@ -300,6 +315,7 @@ namespace AlchemistsArsenal.UI
                 else UIFactory.TintButton(btn, UITheme.Wood, new Color(0.52f, 0.37f, 0.24f), UITheme.Parchment);
             }
             btn = UIFactory.Button(row.transform, get() ? "ON" : "OFF", () => { set(!get()); Show(); }, primary: get());
+            Show();
             var le = btn.gameObject.AddComponent<LayoutElement>(); le.minWidth = 90; le.minHeight = 30;
         }
     }
@@ -484,14 +500,16 @@ namespace AlchemistsArsenal.UI
             UIFactory.Stretch((RectTransform)v.transform);
             UIFactory.Title(v.transform, "Alchemist's Arsenal", UITheme.SizeTitle + 4, UITheme.Candle,
                 TextAlignmentOptions.Top);
-            UIFactory.Label(v.transform,
+            var text = UIFactory.Label(v.transform,
                 "A shop-management / auto-battler hybrid.\n\n" +
                 "Pixel art, procedural sound effects and the Animalese speech synth were made\n" +
                 "for this project, with nothing from an asset store.\n\n" +
                 "MUSIC: generated with Google's generative AI.\n\n" +
-                "Built with Unity 6 · Inno Setup installer · 2D physics, IAUS combat AI,\n" +
+                "Built with Unity 6, Inno Setup installer, 2D physics, IAUS combat AI,\n" +
                 "a hierarchical boss FSM, and a decaying-quality crafting loop.",
                 UITheme.SizeBody, UITheme.TextMid, TextAlignmentOptions.Top);
+            // nine lines of 1.2 em, so BACK stays where it was
+            UIFactory.FixedHeight(text.gameObject, 183.6f * Mathf.Max(0.75f, SettingsService.TextScale));
             var back = UIFactory.Button(v.transform, "BACK", () => UIManager.Instance.Show(ScreenId.MainMenu), primary: false);
             back.gameObject.AddComponent<LayoutElement>().minHeight = 48;
         }
@@ -554,11 +572,11 @@ namespace AlchemistsArsenal.UI
 
         private static string BiomeFlavour(int i) => i switch
         {
-            0 => "The trees lean in when you pass. Bring something green.",
+            0 => "The trees lean in when you pass. Bring something that burns.",
             1 => "Ash on the wind, and everything is trying to keep warm the hard way.",
             2 => "The cold in here is patient. Your potions will not be.",
             3 => "Every breath tastes faintly of copper. Do not linger.",
-            _ => "The spire has been watching you climb toward it for five days.",
+            _ => "The spire has been watching you climb toward it, road after road.",
         };
     }
 
@@ -637,17 +655,17 @@ namespace AlchemistsArsenal.UI
             if (order == null)
             {
                 what.text = "Raw Sludge\n<color=#d64550>NOTHING FINISHED</color>";
-                terms.text = "Never ordered today — goes out with the dregs.";
+                terms.text = "Never ordered today, so it goes out with the dregs.";
                 return;
             }
 
             var grade = order.GetGrade();
             what.text = $"{order.potionName}\n<color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(grade))}>" +
                         $"{grade.ToString()}</color>  <size=85%>{order.qualityScore} / 100" +
-                        (order.deliveredTo == hero.id ? " · handed over" : order.Finished ? "" : " · unfinished, not handed over") + "</size>";
+                        (order.deliveredTo == hero.id ? ", handed over" : order.Finished ? "" : ", unfinished, not handed over") + "</size>";
             terms.text = job != null && job.accepted
                 ? job.Meets(grade)
-                    ? $"Wanted {job.RequiredGrade.ToString()} or better — this clears it."
+                    ? $"Wanted {job.RequiredGrade.ToString()} or better. This clears it."
                     : $"Wanted {job.RequiredGrade.ToString()} or better. This is short: half pay."
                 : "";
         }
@@ -691,9 +709,9 @@ namespace AlchemistsArsenal.UI
             var hintCard = UIKit.Card(_dynamic, "How the road works", out Transform hint, spacing: 6f);
             UIFactory.Place(hintCard.rectTransform, 0.05f, 0.03f, 0.62f, 0.18f);
             UIFactory.Label(hint,
-                "Clearing a biome already moved you forward — sleeping just passes the night.\n" +
+                "Clearing a biome already moved you forward, so sleeping just passes the night.\n" +
                 "Replaying a cleared road pays half the fee (loot still counts), so you can never get stuck.\n" +
-                $"Stars: {string.Join("  ·  ", ExpeditionReport.StarRules)}. One star opens the next road.",
+                $"Stars: {string.Join(",  ", ExpeditionReport.StarRules)}. One star opens the next road.",
                 UITheme.SizeSmall, UITheme.TextMid);
 
             var next = UIKit.Card(_dynamic, "Tomorrow", out Transform nextBox, spacing: 6f);
@@ -712,7 +730,9 @@ namespace AlchemistsArsenal.UI
             // What the road asks of the party, against what the party has.
             int fighters = s.DeployedParty().Count, tier = UpgradeCatalog.RoadTier(s);
             int wantF = BiomeLibrary.FightersNeeded[target], wantT = BiomeLibrary.RoadTierNeeded[target];
-            bool ready = fighters >= wantF && tier >= wantT;
+            int wantL = BiomeLibrary.LevelNeeded[target], under = 0;
+            foreach (HeroRecord h in s.DeployedParty()) if (h.level < wantL) under++;
+            bool ready = fighters >= wantF && tier >= wantT && under == 0;
             UIFactory.Label(nextBox, BiomeLibrary.Needs(target), UITheme.SizeSmall, UITheme.TextHi);
             string going = $"{fighters} fighter{(fighters == 1 ? "" : "s")} going out";
             string line;
@@ -722,6 +742,7 @@ namespace AlchemistsArsenal.UI
                 var missing = new System.Collections.Generic.List<string>();
                 if (fighters < wantF) missing.Add($"{wantF - fighters} more fighter{(wantF - fighters == 1 ? "" : "s")} (hire at the Evening's Party tab)");
                 if (tier < wantT) missing.Add(wantT >= 2 ? "the rest of the road upgrades" : "the first road upgrades (all four)");
+                if (under > 0) missing.Add($"level {wantL} for {under} fighter{(under == 1 ? "" : "s")} (level up at the Evening's Party tab)");
                 line = $"Still missing: {string.Join(" and ", missing)}. Now: {going}.";
             }
             UIFactory.Label(nextBox, line, UITheme.SizeSmall, ready ? UITheme.Ok : UITheme.Danger);

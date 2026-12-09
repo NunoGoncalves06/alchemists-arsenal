@@ -78,7 +78,7 @@ namespace AlchemistsArsenal.Story
 
         public static readonly Cutscene Opening = Cutscene.Create("opening", "The Night of the Crooked Charm", StoryMusic.Lullaby, new[]
             {
-                Tell("shop_night", "The night before Tam went up the mountain, it rained.",
+                Tell("shop_night", "The night before Tam was to go up the mountain, it rained.",
                     A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor), A("tam", 0.64f, ShopFloor, flip: true))
                     .WithFx(ShotFx.Rain).Pan(0.03f, -0.02f),
                 Say("shop_night", "Tam", "They chose me, Nell. The school on the Peak. You can't keep me in this shop forever.", 1.35f,
@@ -141,13 +141,13 @@ namespace AlchemistsArsenal.Story
 
         public static readonly Cutscene WoodwoseReturn = Cutscene.Create("woodwose_return", "It Came Back Broken", StoryMusic.Lullaby, new[]
             {
-                Tell("woods", "It came back from the Woods split down the middle, and the swamp had filled the cracks.",
+                Tell("woods", "It came back split down the middle, and the swamp had filled the cracks.",
                     BrokenWoodwose(ActorMotion.Still))
                     .WithFx(ShotFx.Motes).Pan(0f, 0f, 1.0f, 1.08f),
-                Say("woods", "Nell", "Someone keeps waking it. Someone wants us off this road.", 0.45f,
+                Say("woods", "Nell", "Someone keeps waking it. Someone wants us off this road.", 1f,
                     BrokenWoodwose(ActorMotion.Tremble))
                     .WithFx(ShotFx.Motes).Pan(0f, 0.08f, 1.15f, 1.3f),
-                Tell("black", "Under the rot, in the heartwood, there was a mark I knew. The same one is scratched into Gran's kettle."),
+                Tell("black", "Under the rot, in the heartwood, there was a mark I knew. The same one is scratched into Grandmother's kettle."),
             });
 
         public static readonly Cutscene Woodwose = Cutscene.Create("woodwose", "What the Woodwose Remembered", StoryMusic.Lullaby, new[]
@@ -155,7 +155,7 @@ namespace AlchemistsArsenal.Story
                 Tell("woods", "The heroes found the old guardian where it fell, its heart-knot going dark.",
                     FallenWoodwose(ActorMotion.Still))
                     .WithFx(ShotFx.Fireflies).Pan(0f, 0f, 1.0f, 1.08f),
-                Say("woods", "The Elder Woodwose", "...Ysolde's girl. You have her hands.", 0.45f,
+                Say("woods", "The Elder Woodwose", "...Her girl brewed what you carry. I would know Ysolde's hand.", 0.45f,
                     FallenWoodwose(ActorMotion.Tremble))
                     .WithFx(ShotFx.Fireflies).Pan(0f, 0.08f, 1.15f, 1.3f),
                 Say("woods", "The Elder Woodwose", "She kept the kettle... so they could not find the child.", 0.45f,

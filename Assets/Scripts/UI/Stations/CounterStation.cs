@@ -32,7 +32,7 @@ namespace AlchemistsArsenal.UI.Stations
     public class CounterStation : StationPanel
     {
         public override string RailName => "Counter";
-        public override Sprite RailIcon => PixelSprites.Bell();
+        public override Sprite RailIcon => Art.RailIcons.Counter();
         public override bool Complete => AllServed;
 
         private Transform _buyerBox, _roadBox, _offerRow;
@@ -93,12 +93,12 @@ namespace AlchemistsArsenal.UI.Stations
             UIFactory.Flex(_queue.gameObject, 1f, 0f, minHeight: 34f);
 
             // --- today's road ------------------------------------------------
-            var roadCard = UIKit.Card(root, "Today's road", out Transform road);
+            var roadCard = UIKit.Card(root, "Today's road", out Transform road, ground: UITheme.Slate);
             UIFactory.Place(roadCard.rectTransform, 0.36f, 0.44f, 1f, 1f);
             _roadBox = road;
 
             // --- the board ---------------------------------------------------
-            var boardCard = UIKit.Card(root, "Jobs on the board", out Transform board);
+            var boardCard = UIKit.Card(root, "Jobs on the board", out Transform board, ground: UITheme.Wood);
             UIFactory.Place(boardCard.rectTransform, 0f, 0f, 0.75f, 0.41f, 0f);
             boardCard.rectTransform.offsetMax = new Vector2(0f, -14f);
 
@@ -262,7 +262,7 @@ namespace AlchemistsArsenal.UI.Stations
             _recommendation.text = total <= 0
                 ? "Quiet day. Brew whatever you like."
                 : guardianDecides
-                    ? $"The {biome.Boss.DisplayName} waits at the end: <b>{dominant}</b>, and most of the road. A <b>{best}</b> flask hits it twice as hard."
+                    ? $"{(biome.Boss.DisplayName.StartsWith("The ") ? "" : "The ")}{biome.Boss.DisplayName} waits at the end: <b>{dominant}</b>, and most of the road. A <b>{best}</b> flask hits it twice as hard."
                     : $"Mostly <b>{dominant}</b> out there. A <b>{best}</b> flask hits them twice as hard.";
         }
 

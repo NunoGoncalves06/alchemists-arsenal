@@ -13,7 +13,7 @@ namespace AlchemistsArsenal.UI.Stations
     public class DeliveryStation : StationPanel
     {
         public override string RailName => "Delivery";
-        public override Sprite RailIcon => PixelSprites.Flask(ElementType.Fire);
+        public override Sprite RailIcon => Art.RailIcons.Delivery();
         public override bool ShowsWorld => true;
         public override bool Complete => AllPast(BrewStage.Delivery);
 

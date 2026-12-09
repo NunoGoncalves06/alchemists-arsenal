@@ -185,7 +185,8 @@ namespace AlchemistsArsenal.UI
             Vector2 at = d.Enters ? Vector2.Lerp(d.From, d.At, enter) : d.At;
 
             // Size and place in picture space (art pixels over the picture's size).
-            Vector2 size01 = new Vector2(s.rect.width * d.Scale / StoryArt.W, s.rect.height * d.Scale / StoryArt.H);
+            Vector2 art = s.rect.size / s.pixelsPerUnit * StoryArt.PPU;   // a finer drawing is not a bigger one
+            Vector2 size01 = new Vector2(art.x * d.Scale / StoryArt.W, art.y * d.Scale / StoryArt.H);
             Vector2 offset = Vector2.zero;   // in art pixels
             float rot = d.Rotation, sx = 1f, sy = 1f, alpha = Mathf.Clamp01(t / 0.3f);
             if (!still)

@@ -54,10 +54,11 @@ namespace AlchemistsArsenal.UI
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
-            var img = go.AddComponent<Image>();
-            img.sprite = PixelArt.White;    // flat tinted fill; framed panels use FramedPanel
+            var img = go.AddComponent<SkinImage>();
+            img.sprite = PixelArt.White;    // sizes and hit area; the material is SkinImage's
             img.type = Image.Type.Sliced;
             img.color = fill;
+            img.Skin = SkinImage.For(fill);
             return img;
         }
 
@@ -105,13 +106,21 @@ namespace AlchemistsArsenal.UI
             TMP_FontAsset face = font != null ? font : UITheme.Body;
             if (face != null) t.font = face;
             t.text = text;
-            t.fontSize = size * Mathf.Max(0.75f, SettingsService.TextScale);
-            t.color = color;
+            t.fontSize = size * Mathf.Max(0.75f, SettingsService.TextScale) * (face == UITheme.Display ? 1.08f : 1.14f);
+            t.color = OnPaper(parent) ? UITheme.OnPaper(color) : color;
             t.alignment = align;
             t.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
             t.textWrappingMode = TextWrappingModes.Normal;
             t.raycastTarget = false;
             return t;
+        }
+
+        /// <summary>Is the nearest material behind <paramref name="at"/> paper?</summary>
+        public static bool OnPaper(Transform at)
+        {
+            for (; at != null; at = at.parent)
+                if (at.TryGetComponent(out SkinImage m) && m.Skin != Skin.Flat) return m.Skin == Skin.Paper;
+            return false;
         }
 
         /// <summary>Serif screen title. Big, tracked-in, warm.</summary>
@@ -167,47 +176,36 @@ namespace AlchemistsArsenal.UI
         // --------------------------------------------------------------- buttons
 
         /// <summary>
-        /// An embossed plaque: brass for the main action, wood for the rest. A dark
-        /// rim, a lit top edge and a shadowed foot, so it reads as a thing on the
-        /// wall that can be pressed, not a flat rectangle. The caption is set in the
-        /// serif, in sentence case.
+        /// A nailed board: painted red for the main action, plain wood for the rest.
+        /// The caption is set in the display face, in sentence case.
         /// </summary>
         public static Button Button(Transform parent, string text, Action onClick, bool primary = true)
         {
-            var img = Panel(parent, primary ? UITheme.Candle : UITheme.Wood, "Button");
+            var img = Panel(parent, primary ? UITheme.Madder : UITheme.Wood, "Button");
             var btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
-            var colors = btn.colors;
-            colors.highlightedColor = primary ? UITheme.CandleHot : new Color(0.52f, 0.37f, 0.24f);
-            colors.pressedColor = primary ? new Color(0.72f, 0.54f, 0.21f) : UITheme.WoodDark;
-            colors.disabledColor = new Color(img.color.r, img.color.g, img.color.b, 0.35f);
-            colors.fadeDuration = 0.08f;
-            btn.colors = colors;
+            BoardStates(btn);
             if (onClick != null) btn.onClick.AddListener(() => onClick());
 
-            var rim = img.gameObject.AddComponent<Outline>();
-            rim.effectColor = UITheme.Alpha(UITheme.Ink900, 0.9f);
-            rim.effectDistance = new Vector2(2f, -2f);
-            Bevel(img.transform, "Lit", new Color(1f, 0.95f, 0.8f, 0.30f), top: true, 2f);
-            Bevel(img.transform, "Foot", new Color(0f, 0f, 0f, 0.30f), top: false, 3f);
-
             var label = Label(img.transform, Soften(text), UITheme.SizeBody + 2,
-                primary ? UITheme.Ink900 : UITheme.Parchment, TextAlignmentOptions.Center, bold: false, font: UITheme.Display);
+                UITheme.Parchment, TextAlignmentOptions.Center, bold: false, font: UITheme.Display);
+            label.color = UITheme.Parchment;   // on the board, even when the board hangs on paper
             label.characterSpacing = 0.5f;
             Stretch(label.rectTransform, 6f);
             return btn;
         }
 
-        private static void Bevel(Transform parent, string name, Color c, bool top, float px)
+        /// <summary>A board brightens under the pointer and darkens when pressed.</summary>
+        public static void BoardStates(Button btn)
         {
-            var edge = Panel(parent, c, name);
-            edge.raycastTarget = false;
-            RectTransform rt = edge.rectTransform;
-            rt.anchorMin = new Vector2(0f, top ? 1f : 0f);
-            rt.anchorMax = new Vector2(1f, top ? 1f : 0f);
-            rt.pivot = new Vector2(0.5f, top ? 1f : 0f);
-            rt.sizeDelta = new Vector2(0f, px);
-            rt.anchoredPosition = Vector2.zero;
+            var colors = btn.colors;
+            colors.normalColor = new Color(0.9f, 0.9f, 0.9f);
+            colors.highlightedColor = Color.white;
+            colors.selectedColor = colors.normalColor;
+            colors.pressedColor = new Color(0.72f, 0.68f, 0.64f);
+            colors.disabledColor = new Color(0.75f, 0.7f, 0.66f, 0.55f);
+            colors.fadeDuration = 0.08f;
+            btn.colors = colors;
         }
 
         /// <summary>
@@ -242,16 +240,17 @@ namespace AlchemistsArsenal.UI
             if (t != null) t.text = Soften(text);
         }
 
-        /// <summary>Recolour a button's idle + hover states together (selection, element tints).</summary>
+        /// <summary>
+        /// Recolour a button (selection, element tints). The gold "selected" tint reads as a
+        /// slip of paper; any other colour takes the material it stands for.
+        /// </summary>
         public static void TintButton(Button b, Color idle, Color hover, Color? content = null)
         {
             if (b == null || b.image == null) return;
-            b.image.color = idle;
-            var c = b.colors;
-            c.highlightedColor = hover;
-            c.pressedColor = hover;
-            c.disabledColor = new Color(idle.r, idle.g, idle.b, 0.35f);
-            b.colors = c;
+            bool picked = SkinImage.Same(idle, UITheme.Candle);
+            b.image.color = picked ? UITheme.Parchment : idle;
+            if (b.image is SkinImage m) m.Skin = SkinImage.For(b.image.color);
+            BoardStates(b);
             if (content.HasValue)
             {
                 var t = b.GetComponentInChildren<TextMeshProUGUI>();

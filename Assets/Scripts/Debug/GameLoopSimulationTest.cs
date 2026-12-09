@@ -471,6 +471,14 @@ namespace AlchemistsArsenal.DebugTools
                 if (a.IdealRange <= 0f || a.MaxRange < a.IdealRange) sidegrade = false;
             Check(sidegrade, "perks: archetypes are spacing sidegrades with sane ranges");
 
+            // Each person on the notice board fights their own way, and the party the
+            // difficulty curve is measured with stays the same one.
+            var roster = new System.Collections.Generic.List<HeroRecord> { HeroCatalog.NewHire("Rookie", 0) };
+            while (roster.Count < RunState.MaxParty) roster.Add(HeroCatalog.CandidateFor(2, roster));
+            string party = string.Join(", ", roster.ConvertAll(h => $"{h.displayName}/{h.affinity}/{h.archetypeId}"));
+            Check(party == "Rookie/Nature/skirmisher, Mira Thorn/Poison/bulwark, Otho Vance/Fire/marksman",
+                $"perks: three fighters, three personalities ({party})");
+
             // Levels must stay small enough that a perk still matters. The whole
             // level-1..5 damage climb should not exceed one attunement bonus.
             float fullClimb = HeroCatalog.DamageScale(HeroCatalog.MaxLevel) / HeroCatalog.DamageScale(1);
@@ -670,9 +678,11 @@ namespace AlchemistsArsenal.DebugTools
         private static EconomyRun RunEconomy(PotionGrade grade, bool buyEverything, bool averageLoot, MorningLeft left)
         {
             var run = new EconomyRun();
-            var need = new (int party, int kit)[BiomeLibrary.Count];
+            var need = new (int party, int kit, int trained)[BiomeLibrary.Count];
             for (int b = 0; b < BiomeLibrary.Count; b++)
-                need[b] = (BiomeLibrary.FightersNeeded[b], UpgradeCatalog.RoadTierCost(BiomeLibrary.RoadTierNeeded[b]));
+                need[b] = (BiomeLibrary.FightersNeeded[b], UpgradeCatalog.RoadTierCost(BiomeLibrary.RoadTierNeeded[b]),
+                    BiomeLibrary.LevelNeeded[b] > 1 ? BiomeLibrary.FightersNeeded[b] : 0);
+            int trained = 0;   // fighters brought to the level the Peak asks
             int fullKit = UpgradeCatalog.RoadTierCost(2);
             var benches = new System.Collections.Generic.List<UpgradeDefinition>();
             foreach (var up in UpgradeCatalog.All) if (up.IsBench) benches.Add(up);
@@ -689,7 +699,10 @@ namespace AlchemistsArsenal.DebugTools
                 var n = need[Mathf.Min(nextRoad, BiomeLibrary.Count - 1)];
                 while (fighters < n.party && gold >= HeroCatalog.HireCost(fighters)) { gold -= HeroCatalog.HireCost(fighters); fighters++; }
                 if (fighters >= n.party && kit < n.kit && gold >= n.kit - kit) { gold -= n.kit - kit; kit = n.kit; }
-                if (!buyEverything || fighters < n.party || kit < n.kit) return;   // the road comes first
+                int training = 0;
+                for (int lv = 1; lv < BiomeLibrary.LevelNeeded[BiomeLibrary.Count - 1]; lv++) training += HeroCatalog.LevelUpCost(lv);
+                while (fighters >= n.party && kit >= n.kit && trained < n.trained && gold >= training) { gold -= training; trained++; }
+                if (!buyEverything || fighters < n.party || kit < n.kit || trained < n.trained) return;   // the road comes first
                 while (true)
                 {
                     // The cheapest thing still on the shelf.
@@ -722,14 +735,14 @@ namespace AlchemistsArsenal.DebugTools
                     Evening(dayN++, biome);
                 }
                 Shop(biome);
-                while ((fighters < need[biome].party || kit < need[biome].kit) && replays < 8)
+                while ((fighters < need[biome].party || kit < need[biome].kit || trained < need[biome].trained) && replays < 8)
                 {
                     gold += DayPay(dayN, Mathf.Max(0, biome - 1), fighters, grade, replay: true, averageLoot, left(owned.Count));
                     Evening(dayN++, biome);
                     replays++;
                 }
                 run.WorstReplays = Mathf.Max(run.WorstReplays, replays);
-                trace.Append($" b{biome}:day{dayN} x{fighters} kit{kit}g r{replays}");
+                trace.Append($" b{biome}:day{dayN} x{fighters} kit{kit}g trained{trained} r{replays}");
                 gold += DayPay(dayN, biome, fighters, grade, replay: false, averageLoot, left(owned.Count));
                 if (biome == 3) run.Road4Day = dayN;
                 if (biome == BiomeLibrary.Count - 1) run.PeakDay = dayN;

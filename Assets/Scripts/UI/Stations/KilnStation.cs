@@ -13,7 +13,7 @@ namespace AlchemistsArsenal.UI.Stations
     public class KilnStation : StationPanel
     {
         public override string RailName => KilnBench.Station;
-        public override Sprite RailIcon => MaltArt.Log();
+        public override Sprite RailIcon => Art.RailIcons.Kiln();
         public override bool ShowsWorld => true;
         public override bool Complete => AllPast(BrewStage.Kiln);
 

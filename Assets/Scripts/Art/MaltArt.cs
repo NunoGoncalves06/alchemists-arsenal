@@ -152,34 +152,18 @@ namespace AlchemistsArsenal.Art
             return c.Bake(key, PPU, new Vector2(12.5f / w, 1f));
         }
 
-        /// <summary>
-        /// A tall wicker basket with a handle. The Turning Vat's malt now goes to the kiln in
-        /// <see cref="SmallBasket"/>; this one stays as the measure the small one is drawn against. Drawn to the sack's size and pivot (the handle's top), so it
-        /// stands where the sack stood.
-        /// </summary>
-        public static Sprite Basket()
+        /// <summary>The oak batten and iron hook on the wall that the sack's rope hangs from; pivot at the hook.</summary>
+        public static Sprite SackPeg()
         {
-            const string key = "malt_basket";
+            const string key = "malt_sack_peg";
             if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 26, h = 30;
+            const int w = 20, h = 8;
             var c = new PixelCanvas(w, h);
-            // The handle, an arch of cane over the mouth.
-            c.Fill((x, y) => y <= 12 && PixelCanvas.InEllipse(x, y, 12.5f, 12f, 9.5f, 11.5f) && !PixelCanvas.InEllipse(x, y, 12.5f, 12f, 8f, 10f),
-                (x, y) => S(Wood, 0.75f, x, y));
-            // The body: wider at the rim, woven in rows.
-            c.Fill((x, y) => y >= 12 && y <= h - 2 && Mathf.Abs(x + 0.5f - 12.5f) <= 11.5f - (y - 12) * 0.2f,
-                (x, y) =>
-                {
-                    bool row = (y - 12) % 3 == 0;
-                    bool weave = ((x + (y / 3) * 2) % 4) < 2;
-                    return S(Burlap, (row ? 0.95f : weave ? 0.7f : 0.5f) - (x - 2) * 0.012f, x, y);
-                });
-            // Green malt heaped at the rim.
-            c.Fill((x, y) => y >= 10 && y <= 12 && PixelCanvas.InEllipse(x, y, 12.5f, 12.5f, 9f, 2.5f),
-                (x, y) => S(Barley, 0.55f + ((x * 7 + y * 3) % 5) * 0.06f, x, y));
-            c.Fill((x, y) => y >= 12 && y <= 13 && x >= 1 && x <= w - 2, (x, y) => S(Wood, 0.55f, x, y));   // the rim
+            c.Fill((x, y) => y >= 1 && y <= 4 && x >= 1 && x <= w - 2, (x, y) => S(Wood, y == 1 ? 0.85f : 0.55f, x, y));
+            c.Fill((x, y) => y >= 2 && y <= 3 && (x == 3 || x == w - 4), (x, y) => S(Iron, 0.85f, x, y));   // the nails
+            c.Fill((x, y) => x >= 9 && x <= 10 && y >= 2 && y <= 6, (x, y) => S(Iron, x == 9 ? 0.8f : 0.45f, x, y));
             c.Outline(K);
-            return c.Bake(key, PPU, new Vector2(12.5f / w, 1f));
+            return c.Bake(key, PPU, new Vector2(0.5f, 0.25f));
         }
 
         /// <summary>
@@ -217,42 +201,9 @@ namespace AlchemistsArsenal.Art
         }
 
         /// <summary>
-        /// A small, low wicker basket of sprouted malt, the Turning Vat's: the vat turns the
-        /// malt out into it for the kiln. On the tall basket's canvas and pivot, drawn at the
-        /// foot of it, so it stands where the tall one stood; a short loop of cane for a handle.
-        /// </summary>
-        public static Sprite SmallBasket()
-        {
-            const string key = "malt_basket_small";
-            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 26, h = 30;
-            var c = new PixelCanvas(w, h);
-            // A short loop of cane over the heap.
-            c.Fill((x, y) => y >= 15 && y <= 19 && PixelCanvas.InEllipse(x, y, 12.5f, 19.5f, 5.5f, 4.5f) && !PixelCanvas.InEllipse(x, y, 12.5f, 19.5f, 4.2f, 3.4f),
-                (x, y) => S(Wood, 0.8f, x, y));
-            // The body: low and round-bellied, woven in rows, a little wider at the rim.
-            c.Fill((x, y) => y >= 21 && y <= h - 2 && Mathf.Abs(x + 0.5f - 12.5f) <= 9.5f - (y - 21) * 0.35f,
-                (x, y) =>
-                {
-                    bool row = (y - 21) % 2 == 0;
-                    bool weave = ((x + y) % 3) == 0;
-                    return S(Burlap, (row ? 0.9f : weave ? 0.62f : 0.48f) - (x - 4) * 0.012f, x, y);
-                });
-            // Green malt heaped above the rim, rootlets showing.
-            c.Fill((x, y) => y >= 18 && y <= 21 && PixelCanvas.InEllipse(x, y, 12.5f, 21f, 8.5f, 3f), (x, y) =>
-            {
-                int hash = (x * 7 + y * 13) % 9;
-                return hash < 3 ? S(Sprout, 0.55f + (y < 20 ? 0.3f : 0f), x, y) : S(Barley, 0.6f + ((x + y) % 3) * 0.08f, x, y);
-            });
-            c.Fill((x, y) => y == 21 && x >= 3 && x <= w - 4, (x, y) => S(Wood, 0.6f, x, y));   // the rim
-            c.Outline(K);
-            return c.Bake(key, PPU, new Vector2(12.5f / w, 1f));
-        }
-
-        /// <summary>
         /// A squat slatted crate heaped with sprouted malt, rootlets showing: where green
         /// malt waits for the kiln before the Turning Vat. Drawn on the sack's canvas and
-        /// pivot, so it stands where a sack stood; but not a sack, and not the wicker basket.
+        /// pivot, so it stands where a sack stood; but not a sack.
         /// </summary>
         public static Sprite MaltCrate()
         {

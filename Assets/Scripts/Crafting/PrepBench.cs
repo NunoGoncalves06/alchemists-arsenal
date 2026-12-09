@@ -442,6 +442,7 @@ namespace AlchemistsArsenal.Crafting
             _pestle.mass = 2f;
             _pestle.linearDamping = 0.05f;
             _pestle.freezeRotation = true;   // a pestle comes down head first
+            if (Crusher) _pestle.constraints |= RigidbodyConstraints2D.FreezePositionX;   // the posts guide the ram: leaves cannot knock it sideways
             var cap = p.AddComponent<CapsuleCollider2D>();
             cap.size = new Vector2(0.5f, 2.6f);
             cap.sharedMaterial = PhysicsMaterials.Wood;

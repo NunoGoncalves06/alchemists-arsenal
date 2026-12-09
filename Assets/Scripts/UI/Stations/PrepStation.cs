@@ -19,7 +19,7 @@ namespace AlchemistsArsenal.UI.Stations
     public class PrepStation : StationPanel
     {
         public override string RailName => "Prep";
-        public override Sprite RailIcon => PixelSprites.Mortar();
+        public override Sprite RailIcon => Art.RailIcons.Prep();
         public override bool ShowsWorld => true;
         public override bool Complete => AllPast(Systems.BrewStage.Prep);
 

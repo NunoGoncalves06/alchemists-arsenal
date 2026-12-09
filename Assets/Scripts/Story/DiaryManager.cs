@@ -37,18 +37,18 @@ namespace AlchemistsArsenal.Story
                         DiaryUnlock.Manual),
 
                     DiaryEntryData.Create("diary_ww", "Under the Whispering Woods",
-                        "The heroes came back with bark in their hair. They said the trees whispered all the way home, " +
+                        "Rookie came back with bark in their hair. They said the trees whispered all the way home, " +
                         "the same word over and over.\n" +
                         "It was Grandmother's name. I have not written it here since she went up the mountain. Ysolde.",
                         DiaryUnlock.Biome(0)),
 
                     DiaryEntryData.Create("diary_perfect", "A Flask Without a Flaw",
-                        "Ninety-six. I held the green the whole brew and the cork went in like it belonged.\n" +
+                        "Perfect. I held the green the whole brew and the cork went in like it belonged.\n" +
                         "For one afternoon the fire did what fire is told. If I can do it once I can do it five times.",
                         DiaryUnlock.Perfect),
 
                     DiaryEntryData.Create("diary_woodwose", "What the Woodwose Remembered",
-                        "The old guardian knew my face. \"Ysolde's girl. You have her hands.\" Then: " +
+                        "The old guardian knew my work. \"Her girl brewed what you carry. I would know Ysolde's hand.\" Then: " +
                         "\"She kept the kettle, so they could not find the child.\"\n" +
                         "Which child? There is only one kettle in this house, and it has not gone cold in forty years.",
                         DiaryUnlock.Boss("woodwose")),
@@ -77,7 +77,7 @@ namespace AlchemistsArsenal.Story
                         DiaryUnlock.Boss("woodwose", 2)),
 
                     DiaryEntryData.Create("diary_veil", "The Envoy's Patience",
-                        "Veil asked after the cure again today, and after Tam, by name. Not how Tam is. Where.\n" +
+                        "Veil asked after the cure again today, and after Tam. Not how Tam is. Where.\n" +
                         "I told her Tam is asleep in the back room. I wish I hadn't.",
                         DiaryUnlock.Flag(StoryDirector.VeilWarned)),
 

@@ -93,7 +93,7 @@ namespace AlchemistsArsenal.Data
                 "A damper and a stoker: the kiln keeps its own fire in the band, and dries a quarter faster.",
                 362, "Kiln"),
             new UpgradeDefinition(SteepingVat, "Turning Vat",
-                "A copper vat with a paddle and a strainer: it seals at the line, skims the husks and turns the bed. You pour the grain in and take the malt out to its basket.",
+                "A copper vat with a paddle and a strainer: it seals at the line, skims the husks and turns the bed. You pour the grain in and take the malt out to its crate.",
                 364, "Steep"),
 
             new UpgradeDefinition(HeavierFlasks, "Heavier Flasks", "+25% bomb damage", 40),

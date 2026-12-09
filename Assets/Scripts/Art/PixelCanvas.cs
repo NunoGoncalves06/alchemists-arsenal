@@ -116,6 +116,13 @@ namespace AlchemistsArsenal.Art
         {
             if (TryGet(key, out Sprite cached)) return cached;
             Export(key);
+            Texture2D drawn = NewArt.Texture(key);
+            if (drawn != null)
+            {
+                if (drawn.width != W || drawn.height != H)
+                    Debug.LogError($"[NewArt] Art/{key} is {drawn.width}x{drawn.height}, the sprite is {W}x{H}.");
+                return _baked[key] = NewArt.Make(drawn, ppu, pivot01);
+            }
             var s = Upload(key, _px, ppu, pivot01);
             _baked[key] = s;
             if (silhouette)
@@ -155,7 +162,7 @@ namespace AlchemistsArsenal.Art
 
         /// <summary>The white silhouette baked alongside <paramref name="sprite"/>, or null.</summary>
         public static Sprite SilhouetteOf(Sprite sprite) =>
-            sprite != null && _silhouettes.TryGetValue(sprite, out Sprite s) ? s : null;
+            sprite != null && _silhouettes.TryGetValue(sprite, out Sprite s) ? s : NewArt.SilhouetteOf(sprite);
 
         private Sprite Upload(string key, Color32[] px, float ppu, Vector2 pivot01)
         {

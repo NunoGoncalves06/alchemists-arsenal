@@ -45,6 +45,8 @@ namespace AlchemistsArsenal.Combat
         [Min(0.5f)] [SerializeField] private float orbitFlipSeconds = 3.5f;
         [Tooltip("Distance from an arena wall at which the fighter starts steering off it.")]
         [Min(0.5f)] [SerializeField] private float wallMargin = 3.2f;
+        [Tooltip("Room kept from other fighters; 0 ignores them.")]
+        [Min(0f)] [SerializeField] private float allySpacing = 2.2f;
 
         /// <summary>Arena half-extents; 0 means "no bounds known", and wall steering is skipped.</summary>
         private Vector2 _arenaHalf;
@@ -75,8 +77,12 @@ namespace AlchemistsArsenal.Combat
         /// the callers that use this, so <c>ResolveRangesFromLoadout</c> stays
         /// inert and the archetype is the sole authority on spacing.
         /// </summary>
-        public void Configure(Data.HeroArchetype archetype)
+        public void Configure(Data.HeroArchetype archetype, int partyIndex = 0)
         {
+            allySpacing = archetype.AllySpacing;
+            orbitFlipSeconds = Mathf.Max(0.5f, archetype.OrbitFlipSeconds);
+            // Neighbours in the line-up circle opposite ways.
+            _orbitSign = partyIndex % 2 == 0 ? 1f : -1f;
             idealRange = archetype.IdealRange;
             minSafeRange = archetype.MinSafeRange;
             maxRange = Mathf.Max(archetype.MaxRange, archetype.IdealRange);
@@ -170,7 +176,7 @@ namespace AlchemistsArsenal.Combat
             bool crowded = d < minSafeRange * 1.15f;
             float orbit = State == MoveState.Throw || crowded ? orbitWeight * 0.35f : orbitWeight;
 
-            Vector2 desired = dir * radial + tangent * (moveSpeed * orbit);
+            Vector2 desired = dir * radial + tangent * (moveSpeed * orbit) + AllyPush();
 
             // A boss has marked the ground under us: get off the mark first, fight
             // second. Blended in by how deep inside we stand, so the edge of a ring
@@ -196,6 +202,23 @@ namespace AlchemistsArsenal.Combat
             }
 
             return Vector2.ClampMagnitude(desired, moveSpeed);
+        }
+
+        /// <summary>Steer out of an ally's space, harder the closer they are.</summary>
+        private Vector2 AllyPush()
+        {
+            Vector2 push = Vector2.zero;
+            IReadOnlyList<ICombatant> allies = AdventurerRegistry.ActiveAdventurers;
+            for (int i = 0; i < allies.Count; i++)
+            {
+                ICombatant ally = allies[i];
+                if (ally == null || ReferenceEquals(ally, _body) || !ally.IsAlive) continue;
+                Vector2 away = _rb.position - (Vector2)ally.Position;
+                float d = away.magnitude;
+                if (d >= allySpacing) continue;
+                push += (d > 0.001f ? away / d : Vector2.up * _orbitSign) * (1f - d / allySpacing);
+            }
+            return Vector2.ClampMagnitude(push, 1f) * (moveSpeed * 0.6f);
         }
 
         /// <summary>

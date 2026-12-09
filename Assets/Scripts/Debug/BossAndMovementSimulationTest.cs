@@ -188,8 +188,36 @@ namespace AlchemistsArsenal.DebugTools
             Report("Movement: driven by physics (rb has velocity)", aRb.linearVelocity.sqrMagnitude > 0.01f || endDist < startDist - 2f);
             Report("Movement: entered Throw state once in range", seenThrow);
 
-            Destroy(monsterGo);
             Destroy(advGo);
+
+            // Two fighters that start on top of each other must come apart.
+            AdventurerRegistry.Clear();
+            var pair = new Rigidbody2D[2];
+            for (int i = 0; i < pair.Length; i++)
+            {
+                var go = new GameObject($"MoveTest_Ally{i}");
+                go.SetActive(false);   // team set before the body registers itself
+                pair[i] = go.AddComponent<Rigidbody2D>();
+                pair[i].gravityScale = 0f;
+                pair[i].linearDamping = 0.5f;
+                go.transform.position = new Vector2(0f, i * 0.5f);   // rb.position is ignored while inactive
+                var body = go.AddComponent<CombatantBody>();
+                SetField(body, "team", Team.Adventurer);
+                SetField(body, "maxHP", 100);
+                SetField(body, "currentHP", 100);
+                // Same index for both, so they circle the same way and only the ally push can part them.
+                go.AddComponent<AdventurerMovementController>().Configure(Data.HeroPerks.Archetype("skirmisher"), 0);
+                go.SetActive(true);
+            }
+
+            float until = Time.time + 3f;
+            while (Time.time < until) yield return null;
+            float apart = Vector2.Distance(pair[0].position, pair[1].position);
+            Report($"Movement: allies keep their own space (0.5m → {apart:F1}m)", apart >= 1.2f);
+
+            AdventurerRegistry.Clear();
+            Destroy(monsterGo);
+            foreach (var rb in pair) Destroy(rb.gameObject);
         }
 
         // ---------------------------------------------------------------- helpers

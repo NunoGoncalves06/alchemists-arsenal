@@ -46,22 +46,26 @@ namespace AlchemistsArsenal.Combat
         /// <summary>
         /// The least flask each road is won with, by the party and kit it asks for: the Woods
         /// with a Poor first try, the Woodwose's Peaks only with a Great flask, the Caverns
-        /// with an Okay one shared by two, the Swamp with Great, and the Peak with three
+        /// and the Swamp with Great ones shared by two, and the Peak with three
         /// fighters, the whole kit and anything better than Poor. Measured in the balance
         /// suite (HeadlessPlaytestRunner.RunDifficultyCurve), which fails if a road is
         /// won below it or lost at it.
         /// </summary>
         public static readonly PotionGrade[] GradeNeeded =
-            { PotionGrade.Poor, PotionGrade.Great, PotionGrade.Okay, PotionGrade.Great, PotionGrade.Okay };
+            { PotionGrade.Poor, PotionGrade.Great, PotionGrade.Great, PotionGrade.Great, PotionGrade.Okay };
+
+        /// <summary>The level every fighter going out needs. Only the Peak asks for more than a new hire has.</summary>
+        public static readonly int[] LevelNeeded = { 1, 1, 1, 1, 2 };
 
         /// <summary>The road's ask, as the biome map says it.</summary>
         public static string Needs(int i)
         {
             i = Mathf.Clamp(i, 0, Count - 1);
-            string flask = GradeNeeded[i] == PotionGrade.Poor ? "any flask" : $"a {GradeNeeded[i]} flask or better";
+            string flask = GradeNeeded[i] == PotionGrade.Poor ? "any flask" : $"{(GradeNeeded[i] == PotionGrade.Okay ? "an" : "a")} {GradeNeeded[i]} flask or better";
             if (FightersNeeded[i] <= 1 && RoadTierNeeded[i] == 0) return $"One fighter can hold it, with nothing bought and {flask}.";
             string kit = RoadTierNeeded[i] >= 2 ? "every road upgrade" : RoadTierNeeded[i] == 1 ? "the first road upgrades" : "nothing bought";
-            return $"Take {FightersNeeded[i]} fighters, {kit} and {flask}. Fewer, and it cannot be held.";
+            string level = LevelNeeded[i] > 1 ? $" at level {LevelNeeded[i]} or higher" : "";
+            return $"Take {FightersNeeded[i]} fighters{level}, {kit} and {flask}. Less, and it cannot be held.";
         }
 
         public static string Name(int i) => Names[Mathf.Clamp(i, 0, Count - 1)];

@@ -51,7 +51,7 @@ namespace AlchemistsArsenal.UI
 
         protected override void Build()
         {
-            UIFactory.Box(transform, UITheme.Ground, Rt);
+            ((SkinImage)UIFactory.Box(transform, UITheme.Ground, Rt)).Skin = Skin.Oak;
 
             // --- header ------------------------------------------------------
             var bar = UIFactory.Panel(transform, UITheme.Surface, "TopBar");
@@ -167,7 +167,7 @@ namespace AlchemistsArsenal.UI
 
         private void BuildOutcome(ExpeditionReport r)
         {
-            var card = UIKit.Card(_body, "On the road", out Transform c, spacing: 8f);
+            var card = UIKit.Card(_body, "On the road", out Transform c, spacing: 8f, ground: UITheme.Parchment);
             UIFactory.Place(card.rectTransform, 0f, 0.34f, 0.32f, 1f);
 
             var headline = UIFactory.Title(c, r.won ? "Victory" : "Defeat", UITheme.SizeTitle + 6,
@@ -231,7 +231,7 @@ namespace AlchemistsArsenal.UI
         {
             if (r.contracts.Count > 1) { BuildJobs(r); return; }
 
-            var card = UIKit.Card(_body, "The job", out Transform c, spacing: 8f);
+            var card = UIKit.Card(_body, "The job", out Transform c, spacing: 8f, ground: UITheme.Parchment);
             UIFactory.Place(card.rectTransform, 0.34f, 0.34f, 0.66f, 1f);
 
             bool hasJob = !string.IsNullOrEmpty(r.contractTitle);
@@ -247,17 +247,17 @@ namespace AlchemistsArsenal.UI
                 UIFactory.Flex(name.gameObject, 1f, 1f);
 
                 var asked = UIFactory.Label(c,
-                    $"Asked for <color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(r.contractRequired))}>" +
-                    $"{r.contractRequired.ToString()}</color> or better — you delivered " +
-                    $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(r.craftedGrade))}>" +
+                    $"Asked for <color=#{ColorUtility.ToHtmlStringRGB(UITheme.Inked(UITheme.GradeColor(r.contractRequired)))}>" +
+                    $"{r.contractRequired.ToString()}</color> or better. You delivered " +
+                    $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.Inked(UITheme.GradeColor(r.craftedGrade)))}>" +
                     $"{r.craftedGrade.ToString()}</color>.",
                     UITheme.SizeBody, UITheme.TextMid);
                 UIFactory.Flex(asked.gameObject, 1f, 0f, minHeight: 44f);
 
                 var verdict = UIFactory.Label(c,
                     r.won
-                        ? r.contractMet ? (r.replayDay ? "Contract met — paid at the replay rate, half of it."
-                                                        : "Contract met — bonus paid in full.")
+                        ? r.contractMet ? (r.replayDay ? "Contract met, paid at the replay rate: half of it."
+                                                        : "Contract met, bonus paid in full.")
                                         : "Below the grade they asked for. They paid half, and said so."
                         : $"{(string.IsNullOrEmpty(r.contractBuyer) ? "They" : r.contractBuyer)} didn't come back with the job done. No fee.",
                     UITheme.SizeBody, r.won && r.contractMet ? UITheme.Ok : UITheme.Danger);
@@ -283,7 +283,7 @@ namespace AlchemistsArsenal.UI
         /// <summary>Several fighters, several jobs: one line each — what they asked for, what they carried, what it paid.</summary>
         private void BuildJobs(ExpeditionReport r)
         {
-            var card = UIKit.Card(_body, $"The jobs, {r.contracts.Count} fighters", out Transform c, spacing: 6f);
+            var card = UIKit.Card(_body, $"The jobs, {r.contracts.Count} fighters", out Transform c, spacing: 6f, ground: UITheme.Parchment);
             UIFactory.Place(card.rectTransform, 0.34f, 0.34f, 0.66f, 1f);
 
             foreach (ExpeditionReport.ContractLine line in r.contracts)
@@ -294,7 +294,7 @@ namespace AlchemistsArsenal.UI
                 UIFactory.Place(face.rectTransform, 0.01f, 0.1f, 0.15f, 0.9f);
                 var who = UIFactory.Label(inner,
                     $"<b>{line.heroName}</b>  <size=85%>{line.title}</size>\n" +
-                    $"<size=85%><color=#{ColorUtility.ToHtmlStringRGB(UITheme.Element(line.element))}>{line.element}</color> · wanted " +
+                    $"<size=85%><color=#{ColorUtility.ToHtmlStringRGB(UITheme.Element(line.element))}>{line.element}</color>, wanted " +
                     $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(line.required))}>{line.required.ToString()}</color>, carried " +
                     $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(line.delivered))}>{line.delivered.ToString()}</color></size>",
                     UITheme.SizeSmall, UITheme.TextHi, TextAlignmentOptions.Left);
@@ -340,7 +340,7 @@ namespace AlchemistsArsenal.UI
 
         private void BuildPerformance(ExpeditionReport r)
         {
-            var card = UIKit.Card(_body, "What the potion did", out Transform c, spacing: 8f);
+            var card = UIKit.Card(_body, "What the potion did", out Transform c, spacing: 8f, ground: UITheme.Parchment);
             UIFactory.Place(card.rectTransform, 0.68f, 0.34f, 1f, 1f);
 
             foreach (var b in r.bombs)
@@ -351,7 +351,7 @@ namespace AlchemistsArsenal.UI
                 var badge = UIFactory.ElementBadge(head.transform, b.element, 24f);
                 UIFactory.Flex(badge.gameObject, 0f, 0f, minWidth: 24f, minHeight: 24f);
                 var name = UIFactory.Label(head.transform,
-                    $"<b>{b.name}</b>  <color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(b.grade))}>{b.grade}</color>",
+                    $"<b>{b.name}</b>  <color=#{ColorUtility.ToHtmlStringRGB(UITheme.Inked(UITheme.GradeColor(b.grade)))}>{b.grade}</color>",
                     UITheme.SizeBody, UITheme.TextHi, TextAlignmentOptions.Left);
                 UIFactory.Flex(name.gameObject, 1f, 1f);
 
@@ -371,14 +371,14 @@ namespace AlchemistsArsenal.UI
 
         private void BuildLedgerStrip(ExpeditionReport r)
         {
-            var card = UIKit.Card(_body, "Brought home", out Transform c, spacing: 6f);
+            var card = UIKit.Card(_body, "Brought home", out Transform c, spacing: 6f, ground: UITheme.Parchment);
             UIFactory.Place(card.rectTransform, 0f, 0f, 1f, 0.31f);
 
             var row = UIFactory.HStack(c, 26f);
             UIFactory.Flex(row.gameObject, 1f, 1f, minHeight: 60f);
 
             var gold = UIFactory.Label(row.transform,
-                $"<size=160%><b>{r.TotalGold} g</b></size>\n<size=85%>{r.goldPaidByGrade} g fee  ·  {r.goldFromLoot} g loot{(r.guardianBounty > 0 ? $" (with {r.guardianBounty} g for the guardian)" : "")}{(r.speedBonus > 0 ? $"  ·  {r.speedBonus} g quick hands" : "")}</size>",
+                $"<size=160%><b>{r.TotalGold} g</b></size>\n<size=85%>{r.goldPaidByGrade} g fee,  {r.goldFromLoot} g loot{(r.guardianBounty > 0 ? $" (with {r.guardianBounty} g for the guardian)" : "")}{(r.speedBonus > 0 ? $",  {r.speedBonus} g quick hands" : "")}</size>",
                 UITheme.SizeBody, UITheme.Candle, TextAlignmentOptions.TopLeft);
             UIFactory.Flex(gold.gameObject, 0.6f, 1f, minWidth: 220f);
 
@@ -410,15 +410,15 @@ namespace AlchemistsArsenal.UI
             SelectTab(EveTab.Upgrades);
             RunState s = SaveSystem.Instance.State;
 
-            var card = UIKit.Card(_body, $"Upgrades ({s.gold} g on hand)", out Transform c, spacing: 6f);
+            var card = UIKit.Card(_body, $"Upgrades ({s.gold} g on hand)", out Transform c, spacing: 6f, ground: UITheme.Parchment);
             UIFactory.Stretch(card.rectTransform);
 
             var benches = new List<UpgradeDefinition>();
             var road = new List<UpgradeDefinition>();
             foreach (var up in UpgradeCatalog.All) (up.IsBench ? benches : road).Add(up);
 
-            Shelf(c, "THE BENCHES — each one rebuilt, and working differently from tomorrow", benches, s);
-            Shelf(c, "THE ROAD — what the party carries; the later roads cannot be held without it", road, s);
+            Shelf(c, "The benches: each one rebuilt, and working differently from tomorrow", benches, s);
+            Shelf(c, "The road: what the party carries. The later roads cannot be held without it", road, s);
             _justBought = null;
         }
 
@@ -568,8 +568,8 @@ namespace AlchemistsArsenal.UI
             int outToday = CountDeployed(s);
 
             var card = UIKit.Card(_body,
-                $"Party — {outToday} / {cap} going out · {s.gold} g on hand",
-                out Transform c, spacing: 8f);
+                $"Party: {outToday} of {cap} going out, {s.gold} g on hand",
+                out Transform c, spacing: 8f, ground: UITheme.Parchment);
             UIFactory.Stretch(card.rectTransform);
 
             // What the last level-up changed, until the roster is left.
@@ -610,11 +610,11 @@ namespace AlchemistsArsenal.UI
             UIFactory.Flex(sub.gameObject, 1f, 1f);
             // The numbers the next fight builds this fighter from, and the next level's.
             HeroStats now = HeroStats.For(hero.level, s);
-            string stats = $"Lv {hero.level} · {now.Hp} HP · {now.Damage} base dmg · +{now.FlaskBonus} flasks";
+            string stats = $"Lv {hero.level},  {now.Hp} HP,  {now.Damage} base dmg,  +{now.FlaskBonus} flasks";
             if (HeroCatalog.CanLevel(hero))
             {
                 HeroStats next = HeroStats.For(hero.level + 1, s);
-                stats += $"   <color=#{ColorUtility.ToHtmlStringRGB(UITheme.TextLow)}>next: {next.Hp} HP · {next.Damage} dmg · +{next.FlaskBonus}</color>";
+                stats += $"   <color=#{ColorUtility.ToHtmlStringRGB(UITheme.TextLow)}>next: {next.Hp} HP, {next.Damage} dmg, +{next.FlaskBonus}</color>";
             }
             var statLine = UIFactory.MonoLabel(name.transform, stats, UITheme.SizeTiny, UITheme.TextMid, TextAlignmentOptions.TopLeft);
             UIFactory.FixedHeight(statLine.gameObject, 18f);
@@ -635,7 +635,7 @@ namespace AlchemistsArsenal.UI
             int levelCost = HeroCatalog.LevelUpCost(hero.level);
 
             var lvl = UIFactory.Button(inner,
-                maxed ? "MAX LEVEL" : $"LEVEL UP — {levelCost} g",
+                maxed ? "MAX LEVEL" : $"Level up: {levelCost} g",
                 maxed ? (System.Action)null : () => LevelHero(heroId, levelCost),
                 primary: !maxed);
             UIFactory.Place(lvl.image.rectTransform, 0.735f, 0.52f, 0.99f, 0.94f);
@@ -647,8 +647,8 @@ namespace AlchemistsArsenal.UI
             // someone (RunState.DeployedParty would quietly send them anyway), so
             // the button says so instead of showing "0 / 1 going out".
             bool leads = hero.deployed && !resting && outToday <= 1;
-            string deployCaption = resting && hero.deployed ? "LIMPS OUT — nobody else is fit"
-                : resting ? $"RESTING — back day {hero.restUntilDay}"
+            string deployCaption = resting && hero.deployed ? "Limps out: nobody else is fit"
+                : resting ? $"Resting, back day {hero.restUntilDay}"
                 : leads ? "LEADS THE PARTY"
                 : hero.deployed ? "GOING OUT"
                 : "SEND OUT";
@@ -687,13 +687,13 @@ namespace AlchemistsArsenal.UI
 
             string detail = full ? $"You are keeping {HeroCatalog.MaxRoster} already."
                 : !unlocked ? "Come back once you have brought a road home."
-                : $"{candidate.Subtitle} · {HeroPerks.AttunementBlurb(candidate.affinity)}";
+                : $"{candidate.Subtitle}. {HeroPerks.AttunementBlurb(candidate.affinity)}";
             var body = UIFactory.Label(text.transform, detail, UITheme.SizeSmall, UITheme.TextLow,
                 TextAlignmentOptions.TopLeft);
             UIFactory.Flex(body.gameObject, 1f, 1f);
 
             bool canBuy = !full && unlocked && s.gold >= cost;
-            var hire = UIFactory.Button(inner, full || !unlocked ? "—" : $"HIRE — {cost} g",
+            var hire = UIFactory.Button(inner, full || !unlocked ? "—" : $"Hire: {cost} g",
                 canBuy ? () => HireCandidate(cost) : (System.Action)null, primary: canBuy);
             UIFactory.Place(hire.image.rectTransform, 0.735f, 0.28f, 0.99f, 0.72f);
             hire.interactable = canBuy;

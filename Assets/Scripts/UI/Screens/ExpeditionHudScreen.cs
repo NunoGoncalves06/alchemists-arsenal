@@ -67,8 +67,8 @@ namespace AlchemistsArsenal.UI
             top.rectTransform.anchorMin = new Vector2(0.32f, 0.88f); top.rectTransform.anchorMax = new Vector2(0.68f, 0.99f);
             top.rectTransform.offsetMin = top.rectTransform.offsetMax = Vector2.zero;
             _banner = UIFactory.Label(top.transform, "", UITheme.SizeHeading, UITheme.Candle,
-                TextAlignmentOptions.Center, true);
-            _banner.characterSpacing = 4f;
+                TextAlignmentOptions.Center);
+            _banner.font = UITheme.Display;
             UIFactory.Stretch(_banner.rectTransform, 6f);
 
             var bossBg = UIFactory.Bar(transform, UITheme.Ground, UITheme.Danger, out _bossFill);
@@ -119,7 +119,7 @@ namespace AlchemistsArsenal.UI
 
             // The AI ticker gets its own slab so it reads as HUD rather than as text
             // floating in the middle of the fight.
-            var tickerBg = UIFactory.Panel(transform, UITheme.Alpha(UITheme.Ground, 0.78f), "TickerBg");
+            var tickerBg = UIFactory.Panel(transform, UITheme.Parchment, "TickerBg");
             UIFactory.Place(tickerBg.rectTransform, 0.28f, 0.165f, 0.72f, 0.215f);
             _ticker = UIFactory.MonoLabel(tickerBg.transform, "", UITheme.SizeSmall, UITheme.TextMid,
                 TextAlignmentOptions.Center);
@@ -256,16 +256,15 @@ namespace AlchemistsArsenal.UI
                 _throwerNames[body] = who;
 
                 Image card = UIKit.Surface(row.transform, out Transform inner,
-                    UITheme.Alpha(UITheme.Surface, 0.92f), UITheme.Line, "Card");
+                    UITheme.Alpha(UITheme.Leather, 0.95f), UITheme.Line, "Card");
                 UIFactory.Flex(card.gameObject, 1f, 1f, minWidth: 300f, minHeight: 108f);
 
                 var portrait = UIKit.Portrait(inner, Art.PixelSprites.Buyer(whoId), 78f);
                 var frame = (RectTransform)portrait.transform.parent.parent;
                 UIFactory.Place(frame, 0.02f, 0.08f, 0.26f, 0.92f);
 
-                var name = UIFactory.Label(inner, who.ToUpperInvariant(), UITheme.SizeSmall, UITheme.Candle,
+                var name = UIFactory.Label(inner, who, UITheme.SizeSmall, UITheme.Candle,
                     TextAlignmentOptions.Left, true);
-                name.characterSpacing = 3f;
                 UIFactory.Place(name.rectTransform, 0.29f, 0.68f, 0.70f, 0.95f);
 
                 // Who is doing the work: this fighter's damage so far, and a strip just
@@ -343,8 +342,8 @@ namespace AlchemistsArsenal.UI
             else
             {
                 banner = exp.Phase == ExpeditionPhase.Warmup
-                    ? $"{BiomeName()} — GET READY"
-                    : $"{BiomeName()} — WAVE {Mathf.Max(1, exp.WaveNumber)} / {exp.TotalWaves}";
+                    ? $"{BiomeName()}\n<size=70%>get ready</size>"
+                    : $"{BiomeName()}\n<size=70%>wave {Mathf.Max(1, exp.WaveNumber)} of {exp.TotalWaves}</size>";
             }
 
             if (banner != _lastBanner) { _banner.text = banner; _lastBanner = banner; }
@@ -392,6 +391,7 @@ namespace AlchemistsArsenal.UI
             {
                 var img = _pips.GetChild(i).GetComponent<Image>();
                 if (img != null) img.color = i == active ? UITheme.Witch : UITheme.SurfaceHi;
+                if (img is SkinImage m) m.Skin = SkinImage.For(img.color);
                 if (i < _pipLabels.Count && _pipLabels[i] != null)
                     _pipLabels[i].color = i == active ? UITheme.TextHi : UITheme.TextLow;
             }
@@ -404,14 +404,14 @@ namespace AlchemistsArsenal.UI
             switch (bp.CurrentPhase)
             {
                 case BossPhase.Enraged:
-                    return "ENRAGED — hurt, and hitting faster for it. Keep your distance.";
+                    return "Enraged: hurt, and hitting faster for it. Keep your distance.";
                 case BossPhase.ElementalWard:
-                    return $"ELEMENTAL WARD — shrugging off <b>{bp.WardElement}</b> " +
+                    return $"Elemental ward: shrugging off <b>{bp.WardElement}</b> " +
                            $"(x{bp.WardMultiplier:0.00} damage). Throw something else.";
                 case BossPhase.Recovering:
-                    return "RECOVERING — the ward just dropped. This is the window.";
+                    return "Recovering: the ward just dropped. This is the window.";
                 default:
-                    return "NEUTRAL — measured attacks, nothing resisted.";
+                    return "Neutral: measured attacks, nothing resisted.";
             }
         }
 
@@ -422,7 +422,7 @@ namespace AlchemistsArsenal.UI
             // buyer (ExpeditionWorld.FighterName) for every throw, so a customer
             // who never left the shop was credited with the whole party's work.
             if (r.Thrower == null || !_throwerNames.TryGetValue(r.Thrower, out string who)) who = "The party";
-            _ticker.text = $"{who} throws <b>{r.Bomb.DisplayName}</b> — {r.Bomb.Element}";
+            _ticker.text = $"{who} throws <b>{r.Bomb.DisplayName}</b> ({r.Bomb.Element})";
             if (r.Thrower != null && _cards.TryGetValue(r.Thrower, out FighterCard card))
                 FloatUp(card.Above, "THROW", UITheme.Element(r.Bomb.Element), UITheme.SizeTiny, 0.7f, 0f, 0.3f);
         }
@@ -579,11 +579,14 @@ namespace AlchemistsArsenal.UI
             return _triSprite;
         }
 
+        private static void Pick(Button b, bool on) => UIFactory.TintButton(b,
+            on ? UITheme.Brass : UITheme.Wood, UITheme.Brass, on ? UITheme.Ink900 : UITheme.Parchment);
+
         private void Recolor()
         {
-            if (_speed1 != null) _speed1.image.color = (!_fast && !_paused) ? UITheme.Candle : UITheme.Ink700;
-            if (_speed2 != null) _speed2.image.color = (_fast && !_paused) ? UITheme.Candle : UITheme.Ink700;
-            if (_pause != null) _pause.image.color = _paused ? UITheme.Candle : UITheme.Ink700;
+            Pick(_speed1, !_fast && !_paused);
+            Pick(_speed2, _fast && !_paused);
+            Pick(_pause, _paused);
             if (_pauseBars != null) _pauseBars.SetActive(!_paused);
             if (_playTri != null) _playTri.SetActive(_paused);
         }

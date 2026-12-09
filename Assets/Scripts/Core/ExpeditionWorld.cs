@@ -251,7 +251,7 @@ namespace AlchemistsArsenal.Core
             // fighter circles inside keeps clear of the HUD slabs at the top and
             // bottom of the screen, so they never end up standing behind a button.
             move.ConfigureArena(new Vector2(_biome.ArenaWidth * 0.5f + 1f, 5.2f));
-            move.Configure(archetype);
+            move.Configure(archetype, index);
             ArenaSurface.Apply(go, _biome.Theme);
 
             // Fresh axes per hero. These used to be built once and the same
@@ -262,7 +262,7 @@ namespace AlchemistsArsenal.Core
 
             var ai = go.AddComponent<UtilityAI_CombatController>();
             ai.Configure(body, loadout, matrix, considerations);
-            ai.ConfigureHero(affinity, stats.DamageScale);
+            ai.ConfigureHero(affinity, stats.DamageScale, index * 0.08f);
             if (loadout != null) ai.ConfigurePotionQuality(loadout.PotionQuality01);
             go.AddComponent<BallisticBombLauncher>().Configure(ai, matrix);
 

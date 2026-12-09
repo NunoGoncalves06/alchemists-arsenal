@@ -42,9 +42,9 @@ namespace AlchemistsArsenal.UI
         /// position; <paramref name="content"/> is where everything else goes.
         /// </summary>
         public static Image Card(Transform parent, string title, out Transform content,
-            float spacing = 10f, Color? accent = null)
+            float spacing = 10f, Color? accent = null, Color? ground = null)
         {
-            Image outer = Surface(parent, out Transform fill, UITheme.Surface, UITheme.Line, "Card");
+            Image outer = Surface(parent, out Transform fill, ground ?? UITheme.Surface, UITheme.Line, "Card");
 
             var stack = UIFactory.VStack(fill, spacing,
                 new RectOffset((int)PadCard, (int)PadCard, (int)(PadCard * 0.8f), (int)PadCard));
@@ -204,11 +204,11 @@ namespace AlchemistsArsenal.UI
             public TextMeshProUGUI Label, Step;
             public string BaseLabel = "";
 
-            /// <summary>How many orders are waiting at this bench, shown after its name ("PREP · 2").</summary>
+            /// <summary>How many orders are waiting at this bench, shown after its name ("PREP (2)").</summary>
             public void SetCount(int waiting)
             {
                 if (Label == null) return;
-                string text = waiting > 0 ? $"{BaseLabel} · {waiting}" : BaseLabel;
+                string text = waiting > 0 ? $"{BaseLabel} ({waiting})" : BaseLabel;
                 if (Label.text != text) Label.text = text;
             }
 
@@ -216,9 +216,13 @@ namespace AlchemistsArsenal.UI
             {
                 if (Button != null) Button.interactable = !locked;
                 if (Background != null)
-                    Background.color = active ? UITheme.Candle
+                {
+                    // the bench you stand at is a paper tag, the others are wood
+                    Background.color = active ? UITheme.Parchment
                         : locked ? UITheme.Alpha(UITheme.SurfaceHi, 0.45f)
                         : UITheme.SurfaceHi;
+                    if (Background is SkinImage m) m.Skin = active ? Skin.Paper : Skin.Oak;
+                }
                 if (Label != null)
                     Label.color = active ? UITheme.TextOnGold : locked ? UITheme.TextLow : UITheme.TextHi;
                 if (Step != null)
@@ -237,17 +241,12 @@ namespace AlchemistsArsenal.UI
             view.Background = bg;
             var btn = bg.gameObject.AddComponent<Button>();
             btn.targetGraphic = bg;
-            var colors = btn.colors;
-            colors.highlightedColor = UITheme.SurfaceTop;
-            colors.pressedColor = UITheme.Line;
-            colors.disabledColor = UITheme.Alpha(UITheme.SurfaceHi, 0.35f);
-            colors.fadeDuration = 0.08f;
-            btn.colors = colors;
+            UIFactory.BoardStates(btn);
             if (onClick != null) btn.onClick.AddListener(() => onClick());
             view.Button = btn;
             UIFactory.Flex(bg.gameObject, 1f, 0f, minHeight: 86f);
 
-            view.IconImage = UIFactory.Icon(bg.transform, icon, 34f);
+            view.IconImage = UIFactory.Icon(bg.transform, icon, 31f);
             view.IconImage.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             view.IconImage.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             view.IconImage.rectTransform.anchoredPosition = new Vector2(0f, -26f);

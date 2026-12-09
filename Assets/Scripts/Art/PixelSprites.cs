@@ -236,11 +236,24 @@ namespace AlchemistsArsenal.Art
         private static Sprite Bake(string key, string[] rows)
         {
             if (_cache.TryGetValue(key, out var s) && s != null) return s;
+            if (Drawn(key, rows, out s)) return s;
             var tex = BakeTexture(rows);
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), PPU);
             _cache[key] = s;
             _rowsOf[s] = rows;
             return s;
+        }
+
+        /// <summary>
+        /// A drawing in Resources/Art wins over the grid. It may be finer than the grid: the
+        /// pixels-per-unit rises with it, so the sprite stays the grid's height in the world.
+        /// </summary>
+        private static bool Drawn(string key, string[] rows, out Sprite sprite)
+        {
+            Texture2D tex = NewArt.Texture(key);
+            sprite = tex == null ? null : NewArt.Make(tex, PPU * tex.height / rows.Length, new Vector2(0.5f, 0.5f));
+            if (sprite != null) _cache[key] = sprite;
+            return sprite != null;
         }
 
         /// <summary>Bake with a custom pivot (0..1), e.g. feet-anchored characters and props.</summary>
@@ -257,6 +270,7 @@ namespace AlchemistsArsenal.Art
         private static Sprite BakeTinted(string key, string[] rows, Dictionary<char, char> swap)
         {
             if (_cache.TryGetValue(key, out var s) && s != null) return s;
+            if (Drawn(key, rows, out s)) return s;
             var tex = BakeTexture(rows, swap);
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), PPU);
             _cache[key] = s;

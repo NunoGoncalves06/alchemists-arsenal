@@ -126,7 +126,7 @@ namespace AlchemistsArsenal.UI
             _title.text = entry.entryTitle;
             // How far the story has come: the pages still blank are the ones not yet earned.
             int blank = DiaryManager.All.Count - _ids.Count;
-            _pageOf.text = blank > 0 ? $"{_index + 1}/{_ids.Count} · {blank} still blank" : $"{_index + 1}/{_ids.Count}";
+            _pageOf.text = blank > 0 ? $"{_index + 1}/{_ids.Count}, {blank} still blank" : $"{_index + 1}/{_ids.Count}";
             if (_typing != null) StopCoroutine(_typing);
             _typing = StartCoroutine(TypeOut(entry.entryText));
 

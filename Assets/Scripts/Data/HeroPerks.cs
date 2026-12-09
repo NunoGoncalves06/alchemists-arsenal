@@ -20,6 +20,8 @@ namespace AlchemistsArsenal.Data
         public readonly float ThrowTolerance;
         public readonly float OrbitWeight;
         public readonly float RetreatHealthFraction;
+        public readonly float AllySpacing;           // room kept from other fighters
+        public readonly float OrbitFlipSeconds;      // how often the circling turns round
 
         // IAUS axis weights — fed to UtilityConsideration.Configure. The defaults
         // they override live in DefaultExpeditionData.AdventurerConsiderations.
@@ -30,8 +32,10 @@ namespace AlchemistsArsenal.Data
         public HeroArchetype(string id, string displayName, string blurb,
             float idealRange, float minSafeRange, float maxRange, float throwTolerance,
             float orbitWeight, float retreatHealthFraction,
-            float elementalWeight, float distanceWeight, float selfHealthWeight)
+            float elementalWeight, float distanceWeight, float selfHealthWeight,
+            float allySpacing, float orbitFlipSeconds)
         {
+            AllySpacing = allySpacing; OrbitFlipSeconds = orbitFlipSeconds;
             Id = id; DisplayName = displayName; Blurb = blurb;
             IdealRange = idealRange; MinSafeRange = minSafeRange; MaxRange = maxRange;
             ThrowTolerance = throwTolerance; OrbitWeight = orbitWeight;
@@ -89,7 +93,8 @@ namespace AlchemistsArsenal.Data
                 "Fights close. Lands more flasks, takes more hits.",
                 idealRange: 4.5f, minSafeRange: 2.5f, maxRange: 11f, throwTolerance: 2.0f,
                 orbitWeight: 1.15f, retreatHealthFraction: 0.30f,
-                elementalWeight: 1.0f, distanceWeight: 1.0f, selfHealthWeight: 0.5f),
+                elementalWeight: 1.0f, distanceWeight: 1.0f, selfHealthWeight: 0.5f,
+                allySpacing: 2.2f, orbitFlipSeconds: 3.5f),
 
             // Hangs back and waits for the matchup. Safer, but the decision
             // engine's hard max-range gate means it genuinely idles at the edges.
@@ -97,7 +102,8 @@ namespace AlchemistsArsenal.Data
                 "Keeps their distance and waits for the right target.",
                 idealRange: 8.5f, minSafeRange: 2.5f, maxRange: 11f, throwTolerance: 3.0f,
                 orbitWeight: 0.55f, retreatHealthFraction: 0.45f,
-                elementalWeight: 1.6f, distanceWeight: 1.3f, selfHealthWeight: 0.5f),
+                elementalWeight: 1.6f, distanceWeight: 1.3f, selfHealthWeight: 0.5f,
+                allySpacing: 3.5f, orbitFlipSeconds: 5.5f),
 
             // Keeps throwing while hurt. That low retreat threshold is the whole
             // perk — it is tankiness bought with a real risk of going down.
@@ -105,7 +111,8 @@ namespace AlchemistsArsenal.Data
                 "Holds the line. Keeps throwing long after others run.",
                 idealRange: 6.0f, minSafeRange: 2.5f, maxRange: 11f, throwTolerance: 2.5f,
                 orbitWeight: 0.85f, retreatHealthFraction: 0.22f,
-                elementalWeight: 1.2f, distanceWeight: 1.0f, selfHealthWeight: 0.2f),
+                elementalWeight: 1.2f, distanceWeight: 1.0f, selfHealthWeight: 0.2f,
+                allySpacing: 2.8f, orbitFlipSeconds: 4.5f),
         };
 
         public static bool ArchetypeExists(string id)
