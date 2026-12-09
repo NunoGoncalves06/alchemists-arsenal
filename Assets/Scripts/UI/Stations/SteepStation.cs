@@ -14,7 +14,7 @@ namespace AlchemistsArsenal.UI.Stations
     public class SteepStation : StationPanel
     {
         public override string RailName => SteepBench.Station;
-        public override Sprite RailIcon => MaltArt.Grain(false, 1);
+        public override Sprite RailIcon => Art.RailIcons.Steep();
         public override bool ShowsWorld => true;
         public override bool Complete => AllPast(BrewStage.Steep);
 

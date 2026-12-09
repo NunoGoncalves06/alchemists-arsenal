@@ -67,7 +67,7 @@ namespace AlchemistsArsenal.UI
 
         private Image _bg;
         private TextMeshProUGUI _dayText, _goldText, _biomeChip, _clockPct;
-        private Image _clockFill;
+        private Image _clockFill, _flame;
         private UIKit.MeterView _quality;
 
         // order dock
@@ -89,6 +89,7 @@ namespace AlchemistsArsenal.UI
             // Opaque ground for every station except the Cauldron, which needs the
             // world camera behind the overlay to show through.
             _bg = UIFactory.Box(transform, UITheme.Ground, Rt);
+            ((SkinImage)_bg).Skin = Skin.Oak;
 
             BuildTopBar();
             BuildCentre();
@@ -145,7 +146,7 @@ namespace AlchemistsArsenal.UI
             UIFactory.Place(edge.rectTransform, 0f, 0f, 1f, 0f);
             edge.rectTransform.sizeDelta = new Vector2(0f, 2f);
 
-            _dayText = UIFactory.Title(bar.transform, "DAY 1", UITheme.SizeHeading + 3, UITheme.Candle,
+            _dayText = UIFactory.Title(bar.transform, "Day 1", UITheme.SizeHeading + 3, UITheme.Candle,
                 TextAlignmentOptions.Left);
             UIFactory.Place(_dayText.rectTransform, 0.015f, 0f, 0.10f, 1f);
 
@@ -162,8 +163,12 @@ namespace AlchemistsArsenal.UI
                 TextAlignmentOptions.Left);
             UIFactory.Place(clockLabel.rectTransform, 0.275f, 0.2f, 0.355f, 0.8f);
 
-            var clockTrack = UIFactory.Bar(bar.transform, UITheme.Ground, UITheme.Candle, out _clockFill);
+            var clockTrack = UIFactory.Bar(bar.transform, UITheme.Line, UITheme.Parchment, out _clockFill);
             UIFactory.Place(clockTrack.rectTransform, 0.36f, 0.34f, 0.55f, 0.66f);
+            // the morning is a taper burning down: the flame rides the end of the wax
+            _flame = UIFactory.Icon(clockTrack.transform, Art.RailIcons.Flame(), 26f);
+            _flame.rectTransform.anchorMin = _flame.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+            _flame.rectTransform.anchoredPosition = new Vector2(0f, 12f);
 
             _clockPct = UIFactory.MonoLabel(bar.transform, "", UITheme.SizeTiny, UITheme.TextLow,
                 TextAlignmentOptions.Left);
@@ -207,16 +212,21 @@ namespace AlchemistsArsenal.UI
 
         private void BuildOrderDock()
         {
-            var dock = UIFactory.Panel(transform, UITheme.Surface, "OrderDock");
+            var dock = UIFactory.Panel(transform, UITheme.Leather, "OrderDock");
             UIFactory.Place(dock.rectTransform, 0.70f, 0f, 1f, 0.935f);
             var edge = UIFactory.Panel(dock.transform, UITheme.Line, "Edge");
             edge.rectTransform.anchorMin = new Vector2(0f, 0f);
             edge.rectTransform.anchorMax = new Vector2(0f, 1f);
             edge.rectTransform.sizeDelta = new Vector2(2f, 0f);
 
+            // one open account book: the three sections are written on the same page
+            var page = UIFactory.Panel(dock.transform, UITheme.Parchment, "Ledger");
+            page.raycastTarget = false;
+            UIFactory.Place(page.rectTransform, 0.035f, 0.125f, 0.965f, 0.98f);
+
             // --- every fighter's flask ---------------------------------------
-            var flasksCard = UIKit.Card(dock.transform, "Today's flasks", out Transform flasks, spacing: 4f);
-            UIFactory.Place(flasksCard.rectTransform, 0.04f, 0.62f, 0.96f, 0.975f);
+            var flasksCard = Section(page.transform, "Today's flasks", out Transform flasks, 4f);
+            UIFactory.Place(flasksCard, 0f, 0.58f, 1f, 1f);
             // The rows get a container of their own: rebuilding them cleared the card,
             // heading and all.
             var rows = UIFactory.VStack(flasks, 4f);
@@ -224,8 +234,8 @@ namespace AlchemistsArsenal.UI
             _flaskRows = rows.transform;
 
             // --- the flask in front of you -----------------------------------
-            var qualityCard = UIKit.Card(dock.transform, "Potion quality", out Transform quality, spacing: 5f);
-            UIFactory.Place(qualityCard.rectTransform, 0.04f, 0.42f, 0.96f, 0.60f);
+            var qualityCard = Section(page.transform, "Potion quality", out Transform quality, 5f);
+            UIFactory.Place(qualityCard, 0f, 0.34f, 1f, 0.57f);
 
             _focusTitle = UIFactory.Label(quality, "", UITheme.SizeSmall, UITheme.Candle, TextAlignmentOptions.Left, true);
             UIFactory.FixedHeight(_focusTitle.gameObject, 20f);
@@ -236,8 +246,8 @@ namespace AlchemistsArsenal.UI
             UIFactory.Flex(_gradeText.gameObject, 1f, 0f, minHeight: 22f);
 
             // --- ledger ------------------------------------------------------
-            var logCard = UIKit.Card(dock.transform, "What the flask has been through", out Transform log);
-            UIFactory.Place(logCard.rectTransform, 0.04f, 0.13f, 0.96f, 0.40f);
+            var logCard = Section(page.transform, "What the flask has been through", out Transform log, 10f);
+            UIFactory.Place(logCard, 0f, 0f, 1f, 0.33f);
             _logText = UIFactory.MonoLabel(log, "", UITheme.SizeTiny, UITheme.TextMid);
             UIFactory.Flex(_logText.gameObject, 1f, 1f);
 
@@ -251,14 +261,25 @@ namespace AlchemistsArsenal.UI
             UIFactory.Place(_sendBtn.image.rectTransform, 0.04f, 0.02f, 0.96f, 0.08f);
         }
 
+        /// <summary>A heading, a rule and a stack, written straight on the ledger page.</summary>
+        private static RectTransform Section(Transform page, string title, out Transform content, float spacing)
+        {
+            var stack = UIFactory.VStack(page, spacing, new RectOffset(22, 18, 14, 8));
+            var head = UIFactory.Heading(stack.transform, title, UITheme.Candle);
+            UIFactory.Flex(head.gameObject, 1f, 0f, minHeight: 27f);
+            UIFactory.FixedHeight(UIFactory.Rule(stack.transform, UITheme.ParchmentDim).gameObject, 2f);
+            content = stack.transform;
+            return (RectTransform)stack.transform;
+        }
+
         // -------------------------------------------------------------- behaviour
 
         protected override void OnShow()
         {
             RunState s = SaveSystem.Instance.State;
-            _dayText.text = $"DAY {s.day}";
+            _dayText.text = $"Day {s.day}";
             _goldText.text = $"{s.gold} g";
-            _biomeChip.text = $"{BiomeLibrary.Name(s.TargetBiomeIndex)} — today's road";
+            _biomeChip.text = $"Today's road: {BiomeLibrary.Name(s.TargetBiomeIndex)}";
 
             if (_builtForDay != s.day)
             {
@@ -409,7 +430,7 @@ namespace AlchemistsArsenal.UI
             return sig;
         }
 
-        private static string StageName(BrewStage stage) => stage == BrewStage.Done ? "READY" : stage.ToString().ToUpperInvariant();
+        private static string StageName(BrewStage stage) => stage == BrewStage.Done ? "ready" : stage.ToString().ToLowerInvariant();
 
         /// <summary>The stage each bench works (the Counter has none: it opens orders).</summary>
         private static BrewStage StageAt(StationTab tab) => (BrewStage)((int)tab - 1);
@@ -431,7 +452,7 @@ namespace AlchemistsArsenal.UI
                 ActiveOrder o = cm != null ? cm.OrderFor(h.id) : null;
                 bool focused = o != null && o == _focus;
                 Image row = UIKit.Surface(_flaskRows, out Transform inner,
-                    focused ? UITheme.SurfaceTop : UITheme.SurfaceHi, focused ? UITheme.Candle : UITheme.LineSoft, "FlaskRow");
+                    UITheme.Parchment, focused ? UITheme.Madder : UITheme.ParchmentDim, "FlaskRow");
                 UIFactory.FixedHeight(row.gameObject, 40f);
 
                 var face = UIFactory.Icon(inner, PixelSprites.Buyer(h.portraitId), 30f);
@@ -441,7 +462,7 @@ namespace AlchemistsArsenal.UI
 
                 if (o == null)
                 {
-                    var wait = UIFactory.Label(inner, "AT THE COUNTER", UITheme.SizeTiny, UITheme.TextLow, TextAlignmentOptions.Left);
+                    var wait = UIFactory.Label(inner, "at the counter", UITheme.SizeTiny, UITheme.TextLow, TextAlignmentOptions.Left);
                     UIFactory.Place(wait.rectTransform, 0.62f, 0f, 0.99f, 1f);
                     continue;
                 }
@@ -453,6 +474,7 @@ namespace AlchemistsArsenal.UI
                 UIFactory.Place(stage.rectTransform, 0.62f, 0f, 0.86f, 1f);
                 var score = UIFactory.MonoLabel(inner, o.qualityScore.ToString(), UITheme.SizeSmall,
                     UITheme.GradeColor(o.GetGrade()), TextAlignmentOptions.Right);
+                score.color = UITheme.Ink900;
                 UIFactory.Place(score.rectTransform, 0.84f, 0f, 0.98f, 1f);
             }
             if (party.Count == 0)
@@ -482,15 +504,15 @@ namespace AlchemistsArsenal.UI
             ContractRecord job = order.contract;
             bool hasJob = job != null && job.accepted;
             _focusTitle.text = (string.IsNullOrEmpty(order.heroName) ? "" : $"{order.heroName}'s ") + $"{order.element} flask" +
-                               (hasJob ? $"  <size=85%><color=#{ColorUtility.ToHtmlStringRGB(UITheme.TextLow)}>{job.title} · {job.fee} g +{job.bonus}</color></size>" : "");
+                               (hasJob ? $"  <size=85%><color=#{ColorUtility.ToHtmlStringRGB(UITheme.OnPaper(UITheme.TextLow))}>{job.title}, {job.fee} g +{job.bonus}</color></size>" : "");
 
             var grade = order.GetGrade();
             _quality.Set(order.qualityScore / 100f, $"{order.qualityScore} / 100");
             _quality.SetFillColor(UITheme.GradeColor(grade));
             _gradeText.text =
-                $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(grade))}>{grade.ToString()}</color>" +
+                $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.Inked(UITheme.GradeColor(grade)))}>{grade.ToString()}</color>" +
                 (hasJob
-                    ? job.Meets(grade) ? "  — meets the job" : $"  — they want {job.RequiredGrade.ToString()}"
+                    ? job.Meets(grade) ? ", meets the job" : $", they want {job.RequiredGrade.ToString()}"
                     : "");
 
             var sb = new StringBuilder();
@@ -512,8 +534,8 @@ namespace AlchemistsArsenal.UI
             for (int i = start; i < lines.Count; i++)
             {
                 var d = lines[i];
-                string col = d.pointsDelta >= 0 ? "#4fae5a" : "#d64550";
-                sb.AppendLine($"<color={col}>{(d.pointsDelta >= 0 ? "+" : "")}{d.pointsDelta,-3}</color> {d.station}: {d.reason}");
+                string col = d.pointsDelta >= 0 ? "#3f6b3a" : "#9c362a";
+                sb.AppendLine($"<color={col}>{(d.pointsDelta >= 0 ? "+" : "")}{d.pointsDelta,-3}</color><pos=2.4em>{d.station}: {d.reason}");
             }
             if (lines.Count == 0) sb.AppendLine(only == null ? "Nothing done to it yet." : $"Nothing done to it at {only} yet.");
             _logText.text = sb.ToString();
@@ -540,8 +562,10 @@ namespace AlchemistsArsenal.UI
             if (_clockFill != null)
             {
                 _clockFill.fillAmount = Mathf.Clamp01(t01);
-                _clockFill.color = t01 < 0.25f ? UITheme.Danger : UITheme.Candle;
+                _clockFill.color = t01 < 0.25f ? UITheme.Danger : UITheme.Parchment;
             }
+            if (_flame != null)
+                _flame.rectTransform.anchorMin = _flame.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(t01), 0.5f);
             if (_clockPct != null) _clockPct.text = $"{Mathf.CeilToInt(t01 * 100f)}%";
         }
 

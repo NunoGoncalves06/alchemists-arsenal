@@ -827,13 +827,13 @@ namespace AlchemistsArsenal.Art
             return c.Bake(key, PPU, new Vector2(0.5f, 1f));
         }
 
-        /// <summary>Dim stone wall, a seamless tile.</summary>
+        /// <summary>Dim sage limewashed wall, a seamless tile.</summary>
         public static Sprite Wall()
         {
             const string key = "wall";
             if (PixelCanvas.TryGet(key, out Sprite s)) return s;
             const int w = 64, h = 48;
-            var ramp = new[] { PixelCanvas.Hex(0x16111b), PixelCanvas.Hex(0x1f1826), PixelCanvas.Hex(0x281f31), PixelCanvas.Hex(0x31273b) };
+            var ramp = new[] { PixelCanvas.Hex(0x131915), PixelCanvas.Hex(0x1d2720), PixelCanvas.Hex(0x27342a), PixelCanvas.Hex(0x314034) };
             var c = new PixelCanvas(w, h);
             c.Fill((x, y) => true, (x, y) =>
             {

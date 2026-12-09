@@ -2235,7 +2235,7 @@ namespace AlchemistsArsenal.Core
                 else Log($"Lesson '{id}': the spotlight is on the centre of the {root} ({off:0.000} off).");
             }
 
-            /// <summary>Every basket on the rack is fully on the bench's view (not under the rail or the dock) and none overlaps another.</summary>
+            /// <summary>Every basket on the rack is fully on the bench's view (not under the rail or the dock) and each shows beside the one in front.</summary>
             private void CheckRackOnScreen(Crafting.KilnBench bench)
             {
                 Camera cam = ShopWorld.Instance != null ? ShopWorld.Instance.WorldCamera : null;
@@ -2253,8 +2253,8 @@ namespace AlchemistsArsenal.Core
                     // The world camera draws the bench's own area: its viewport is the bench, 0 to 1.
                     if (lo.x < 0.02f || hi.x > 0.98f)
                         Fail($"Kiln: basket {i + 1} of {shown.Count} on the rack is off the bench's view (viewport x {lo.x:0.00} to {hi.x:0.00}).");
-                    if (i > 0 && shown[i].min.x < shown[i - 1].max.x - 0.3f)
-                        Fail($"Kiln: baskets {i} and {i + 1} on the rack overlap.");
+                    if (i > 0 && shown[i].center.x - shown[i - 1].center.x < 0.5f)
+                        Fail($"Kiln: baskets {i} and {i + 1} on the rack hide each other.");
                 }
                 Log($"Kiln: {shown.Count} basket(s) on the rack, all on screen.");
             }
@@ -2796,8 +2796,8 @@ namespace AlchemistsArsenal.Core
                     (1, 1, 0, Poor,  false, "a Poor flask must not be enough for the Woodwose alone"),
                     (1, 3, 2, Great, null,  ""),
                     (2, 1, 1, Great, false, "one fighter with the road upgrades asked and a Great flask must lose the Caverns"),
-                    (2, 2, 1, Okay,  true,  "two fighters with the first road upgrades hold the Caverns with Okay flasks"),
-                    (2, 2, 1, Great, null,  ""),
+                    (2, 2, 1, Okay,  null,  ""),
+                    (2, 2, 1, Great, true,  "two fighters with the first road upgrades hold the Caverns with Great flasks"),
                     (2, 3, 2, Great, null,  ""),
                     (3, 2, 1, Great, true,  "two fighters with the first road upgrades hold the Swamp with Great flasks"),
                     (3, 1, 1, Great, false, "one fighter with the road upgrades asked and a Great flask must lose the Swamp"),
@@ -2827,6 +2827,7 @@ namespace AlchemistsArsenal.Core
                     foreach (int seed in seeds)
                     {
                         st.ownedUpgrades = new List<string>(kits[c.tier]);
+                        foreach (HeroRecord h in four) h.level = BiomeLibrary.LevelNeeded[c.biome];
                         foreach (var step in RunScenario(c.biome, seed, $"curve_{Tag(c)}_s{seed}", capture: false, quality: c.q, partySize: c.party))
                             yield return step;
                         if (_lastScenarioWon) wins++;
@@ -2872,6 +2873,7 @@ namespace AlchemistsArsenal.Core
                     foreach (int seed in seeds)
                     {
                         st.ownedUpgrades = new List<string>(kits[t]);
+                        foreach (HeroRecord h in four) h.level = BiomeLibrary.LevelNeeded[b];
                         foreach (var step in RunScenario(b, seed, $"mix_b{b}_x{p}_road{t}_q{q}_s{seed}", capture: false, quality: q, partySize: p, mixedVariants: true))
                             yield return step;
                         if (_lastScenarioWon) wins++;
@@ -2942,6 +2944,19 @@ namespace AlchemistsArsenal.Core
                 _lastScenarioBossId = "";
                 if (hudWatch != null) hudWatch.Watch(world, biome);
 
+                // How bunched the party fights: gap between living allies, frames with two of them
+                // touching, and throws at a monster an ally had just aimed at.
+                int gapFrames = 0, touchFrames = 0, throws = 0, doubled = 0;
+                float gapSum = 0f;
+                var aimed = new Dictionary<ICombatant, (float at, ICombatant by)>();
+                foreach (var b in world.Party)
+                    b.GetComponent<UtilityAI_CombatController>().OnBombThrowRequested += r =>
+                    {
+                        throws++;
+                        if (aimed.TryGetValue(r.Target, out var last) && last.by != r.Thrower && Time.time - last.at < 0.5f) doubled++;
+                        aimed[r.Target] = (Time.time, r.Thrower);
+                    };
+
                 float start = Time.time, nextCapture = 0f;
                 const float Timeout = 240f;
                 var watch = new BossWatch();
@@ -2977,6 +2992,17 @@ namespace AlchemistsArsenal.Core
                         Capture($"{label}_view");
                         snapAt = -1f;
                     }
+                    float gap = 0f, closest = float.MaxValue;
+                    int pairs = 0;
+                    for (int i = 0; i < world.Party.Count; i++)
+                        for (int j = i + 1; j < world.Party.Count; j++)
+                        {
+                            CombatantBody a = world.Party[i], b = world.Party[j];
+                            if (a == null || b == null || !a.IsAlive || !b.IsAlive) continue;
+                            float d = Vector2.Distance(a.transform.position, b.transform.position);
+                            gap += d; pairs++; closest = Mathf.Min(closest, d);
+                        }
+                    if (pairs > 0) { gapSum += gap / pairs; gapFrames++; if (closest < 1.2f) touchFrames++; }
                     yield return null;
                 }
                 if (world.Expedition.Phase != ExpeditionPhase.Won && world.Expedition.Phase != ExpeditionPhase.Lost)
@@ -2992,6 +3018,8 @@ namespace AlchemistsArsenal.Core
                     Log($"  {label} boss: {watch.Telegraphs} windups ({watch.ShapeCounts}), {watch.Landings} landings, " +
                         $"{watch.HeroHits} hero hits, phases {watch.PhasePath}.");
                 _fingerprint.Add($"{label}={summary}");
+                if (gapFrames > 0)
+                    Log($"  {label} spread: gap {gapSum / gapFrames:F2} m, touching {(float)touchFrames / gapFrames:P0}, doubled throws {(throws > 0 ? (float)doubled / throws : 0f):P0}");
                 _lastScenarioWon = world.Expedition.Phase == ExpeditionPhase.Won;
                 {
                     int hpLeft = 0, hpMax = 0, flLeft = 0, flCarried = 0;

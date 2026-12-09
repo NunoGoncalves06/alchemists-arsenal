@@ -11,7 +11,7 @@ namespace AlchemistsArsenal.Combat
     /// </summary>
     public static class DefeatTips
     {
-        public enum Tip { Hire, RoadUpgrades, Element, Flasks, Ammo, Levels, Replay }
+        public enum Tip { Hire, RoadUpgrades, Element, Flasks, Ammo, Levels, Replay, LevelUp }
 
         public const int Max = 3;
 
@@ -22,11 +22,12 @@ namespace AlchemistsArsenal.Combat
             public readonly ElementType Flask, Counter;
             public readonly int Withdrew;
             public readonly bool SpareVials, Bandolier;
-            public readonly int LowestLevel;
+            public readonly int LowestLevel, LevelNeeded;
 
             public Facts(PotionGrade grade, int fighters, int fightersNeeded, int roadTier, int roadTierNeeded,
-                ElementType flask, ElementType counter, int withdrew, bool spareVials, bool bandolier, int lowestLevel)
+                ElementType flask, ElementType counter, int withdrew, bool spareVials, bool bandolier, int lowestLevel, int levelNeeded = 1)
             {
+                LevelNeeded = levelNeeded;
                 Grade = grade; Fighters = fighters; FightersNeeded = fightersNeeded;
                 RoadTier = roadTier; RoadTierNeeded = roadTierNeeded;
                 Flask = flask; Counter = counter; Withdrew = withdrew;
@@ -52,7 +53,7 @@ namespace AlchemistsArsenal.Combat
                 return new Facts(grade, r.partyTotal, BiomeLibrary.FightersNeeded[i],
                     s != null ? UpgradeCatalog.RoadTier(s) : 0, BiomeLibrary.RoadTierNeeded[i],
                     flask, counter, r.partyWithdrew,
-                    s != null && s.HasUpgrade(UpgradeCatalog.SpareVials), s != null && s.HasUpgrade(UpgradeCatalog.Bandolier), lowest);
+                    s != null && s.HasUpgrade(UpgradeCatalog.SpareVials), s != null && s.HasUpgrade(UpgradeCatalog.Bandolier), lowest, BiomeLibrary.LevelNeeded[i]);
             }
         }
 
@@ -62,12 +63,13 @@ namespace AlchemistsArsenal.Combat
             var tips = new List<Tip>();
             if (f.Fighters < f.FightersNeeded) tips.Add(Tip.Hire);
             if (f.RoadTier < f.RoadTierNeeded) tips.Add(Tip.RoadUpgrades);
+            if (f.LowestLevel < f.LevelNeeded) tips.Add(Tip.LevelUp);
             if (f.Flask != f.Counter) tips.Add(Tip.Element);
             if (f.Grade > PotionGrade.Great) tips.Add(Tip.Flasks);
             if (f.Withdrew > 0) tips.Add(Tip.Ammo);
             // A second tip that is still true of this run, so one reason never stands alone.
             if (tips.Count < 2 && f.Grade > PotionGrade.Perfect && !tips.Contains(Tip.Flasks)) tips.Add(Tip.Flasks);
-            if (tips.Count < 2 && f.LowestLevel < HeroCatalog.MaxLevel) tips.Add(Tip.Levels);
+            if (tips.Count < 2 && f.LowestLevel < HeroCatalog.MaxLevel && !tips.Contains(Tip.LevelUp)) tips.Add(Tip.Levels);
             if (tips.Count < 2) tips.Add(Tip.Replay);
             if (tips.Count > Max) tips.RemoveRange(Max, tips.Count - Max);
             return tips;
@@ -75,8 +77,9 @@ namespace AlchemistsArsenal.Combat
 
         public static string Text(Tip tip, in Facts f) => tip switch
         {
-            Tip.Hire => $"This road needs {f.FightersNeeded} fighters; you sent {f.Fighters}. Hire at the Guild.",
+            Tip.Hire => $"This road needs {f.FightersNeeded} fighters; you sent {f.Fighters}. Hire at the Evening's Party tab.",
             Tip.RoadUpgrades => "Buy the road upgrades in the shop: tougher flasks, boots and leathers.",
+            Tip.LevelUp => $"This road needs every fighter at level {f.LevelNeeded}. Level up at the Evening's Party tab.",
             Tip.Element => $"Brew {f.Counter} for this road: {f.Flask} flasks do little here.",
             Tip.Flasks => "Brew cleaner flasks: a better grade hits harder and fills more vials.",
             Tip.Ammo => !f.SpareVials ? "A fighter ran out of flasks. Spare Vials carry more."

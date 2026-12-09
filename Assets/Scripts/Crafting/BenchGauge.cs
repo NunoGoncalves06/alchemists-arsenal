@@ -6,21 +6,25 @@ using AlchemistsArsenal.Core;
 namespace AlchemistsArsenal.Crafting
 {
     /// <summary>
-    /// An instrument fixed to a bench, drawn in the world instead of a HUD meter: a
-    /// brass-framed slot with the good band in green, and either a needle that
-    /// travels along it or a fill that rises in it (a thermometer). An optional line
-    /// of chalk text sits beside it. Horizontal or vertical.
+    /// An instrument fixed to a bench, drawn in the world instead of a HUD meter: an
+    /// oak measuring stick with a notched paper face, the good band painted on it,
+    /// and either a pointer that travels along it or a column that rises in it (a
+    /// thermometer). An optional line of chalk on a slate tag sits beside it.
+    /// Horizontal or vertical; every bench uses this one.
     /// </summary>
     public sealed class BenchGauge
     {
-        private static readonly Color Brass = new Color(0.72f, 0.56f, 0.28f);
-        private static readonly Color Slot = new Color(0.10f, 0.07f, 0.09f);
-        private static readonly Color BandColor = new Color(0.31f, 0.68f, 0.35f, 0.75f);
-        private static readonly Color YellowColor = new Color(0.96f, 0.80f, 0.32f, 0.75f);
-        private static readonly Color GreenColor = new Color(0.31f, 0.78f, 0.38f, 0.95f);
+        private static readonly Color BandColor = new Color(0.35f, 0.61f, 0.28f);
+        private static readonly Color YellowColor = new Color(0.88f, 0.65f, 0.18f);
+        private static readonly Color GreenColor = new Color(0.35f, 0.61f, 0.28f);
+        private static readonly Color Red = new Color(0.61f, 0.21f, 0.16f);
+        private static readonly Color Brass = new Color(0.94f, 0.76f, 0.35f);
+
+        /// <summary>World size of one art pixel, and the width of the paper face.</summary>
+        private const float Px = 0.045f, Face = 7f * Px;
 
         private Transform _root;
-        private SpriteRenderer _band, _needle, _fill, _green;
+        private SpriteRenderer _band, _needle, _knob, _fill, _fillEdge, _green, _tag, _tagEdge;
         private int _order;
         private TextMeshPro _text;
         private float _len;
@@ -51,7 +55,7 @@ namespace AlchemistsArsenal.Crafting
             get
             {
                 Vector2 c = _root.position;
-                float along = _len + 0.3f, across = 0.6f;
+                float along = _len + 0.4f, across = 0.9f;
                 Vector2 size = _vertical ? new Vector2(across, along) : new Vector2(along, across);
                 var r = new Rect(c - size * 0.5f, size);
                 if (_text != null && _text.gameObject.activeInHierarchy && !string.IsNullOrEmpty(_text.text))
@@ -76,12 +80,24 @@ namespace AlchemistsArsenal.Crafting
             g._root = root.transform;
             LiveGauges.Add(g);
 
-            const float thick = 0.22f;
-            Part(g._root, "Frame", Brass, order, g.Size(length + 0.14f, thick + 0.12f), Vector2.zero);
-            Part(g._root, "Slot", Slot, order + 1, g.Size(length, thick), Vector2.zero);
-            g._band = Part(g._root, "Band", BandColor, order + 2, g.Size(0f, thick), Vector2.zero);
-            if (fillMode) g._fill = Part(g._root, "Fill", new Color(0.84f, 0.27f, 0.31f), order + 3, g.Size(0f, thick * 0.6f), Vector2.zero);
-            else g._needle = Part(g._root, "Needle", new Color(0.96f, 0.85f, 0.45f), order + 4, g.Size(0.07f, thick + 0.16f), Vector2.zero);
+            int length01 = Mathf.RoundToInt(length / Px);
+            float turn = vertical ? 0f : -90f;
+            Drawn(g._root, "Stick", Stick(length01), order, turn);
+            g._band = Part(g._root, "Band", BandColor, order + 2, g.Size(0f, Face), Vector2.zero);
+            Drawn(g._root, "Notches", Notches(length01), order + 3, turn);
+            if (fillMode)
+            {
+                g._fillEdge = Part(g._root, "FillEdge", PixelCanvas.Ink, order + 3, g.Size(0f, 5f * Px), Vector2.zero);
+                g._fill = Part(g._root, "Fill", Red, order + 4, g.Size(0f, 3f * Px), Vector2.zero);
+            }
+            else
+            {
+                // The pointer's head hangs left of an upright stick, and under a lying one.
+                g._needle = Drawn(g._root, "Needle", Pointer(false), order + 4, vertical ? 0f : 90f);
+                g._needle.color = Red;
+                g._knob = Drawn(g._needle.transform, "Knob", Pointer(true), order + 5, 0f);
+                g._knob.color = Brass;   // until the bench gives it a state
+            }
             return g;
         }
 
@@ -90,16 +106,83 @@ namespace AlchemistsArsenal.Crafting
 
         private static SpriteRenderer Part(Transform parent, string name, Color c, int order, Vector3 scale, Vector2 local)
         {
+            SpriteRenderer sr = Drawn(parent, name, PixelArt.White, order, 0f);
+            sr.transform.localPosition = local;
+            sr.transform.localScale = scale;
+            sr.color = c;
+            return sr;
+        }
+
+        private static SpriteRenderer Drawn(Transform parent, string name, Sprite sprite, int order, float turn)
+        {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            go.transform.localPosition = local;
-            go.transform.localScale = scale;
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, turn);
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = PixelArt.White;
+            sr.sprite = sprite;
             sr.sharedMaterial = SpriteMaterials.For(sr.sprite);
-            sr.color = c;
             sr.sortingOrder = order;
             return sr;
+        }
+
+        private static Color32 Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+
+        /// <summary>Oak with brass ends round a paper face <paramref name="face"/> pixels long.</summary>
+        private static Sprite Stick(int face)
+        {
+            string key = "gauge_stick_" + face;
+            if (PixelCanvas.TryGet(key, out Sprite cached)) return cached;
+            int h = face + 8;
+            var c = new PixelCanvas(11, h);
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < 11; x++)
+            {
+                bool cap = y < 3 || y >= h - 3;
+                if ((x == 0 || x == 10) && (y < 2 || y >= h - 2)) continue;   // cut corners
+                bool edge = x == 0 || x == 10 || y == 0 || y == h - 1;
+                int colour = edge ? 0x1e0c12
+                    : cap ? (x < 3 ? 0xe0b862 : x > 7 ? 0x7a5a24 : 0xb88a3c)
+                    : x == 1 ? 0x8a5f3d : x == 9 ? 0x4a2f1e : 0x6b472b;
+                if (x >= 2 && x <= 8 && y >= 4 && y < h - 4) colour = x == 8 ? 0xc9b27e : 0xe4d0a0;
+                c.Set(x, y, Hex(colour));
+            }
+            return c.Bake(key, 1f / Px, new Vector2(0.5f, 0.5f));
+        }
+
+        /// <summary>The ink notches, drawn over the painted bands.</summary>
+        private static Sprite Notches(int face)
+        {
+            string key = "gauge_notches_" + face;
+            if (PixelCanvas.TryGet(key, out Sprite cached)) return cached;
+            var c = new PixelCanvas(11, face + 8);
+            for (int i = 0; i <= 10; i++)
+            {
+                int y = 4 + Mathf.RoundToInt((face - 1) * (1f - i / 10f));
+                for (int x = 2; x <= (i % 5 == 0 ? 5 : 3); x++) c.Set(x, y, Hex(0x2b1d12));
+            }
+            return c.Bake(key, 1f / Px, new Vector2(0.5f, 0.5f));
+        }
+
+        /// <summary>The pointer in two white pieces, so each takes its own tint: the blade and its round head.</summary>
+        private static Sprite Pointer(bool head)
+        {
+            string key = head ? "gauge_knob" : "gauge_blade";
+            if (PixelCanvas.TryGet(key, out Sprite cached)) return cached;
+            var c = new PixelCanvas(19, 7);
+            Color32 white = Hex(0xffffff), shade = Hex(0xc4c4c4);
+            if (head)
+            {
+                for (int y = 1; y <= 5; y++)
+                for (int x = 1; x <= 5; x++)
+                    if (!((x == 1 || x == 5) && (y == 1 || y == 5))) c.Set(x, y, x + y > 7 ? shade : white);
+            }
+            else
+            {
+                for (int y = 1; y <= 5; y++)
+                for (int x = 6; x <= 11 - 2 * Mathf.Abs(y - 3); x++) c.Set(x, y, y > 3 ? shade : white);
+            }
+            c.Outline(PixelCanvas.Ink);
+            return c.Bake(key, 1f / Px, new Vector2(0.5f, 0.5f));
         }
 
         /// <summary>Where the good band is now, as fractions of the gauge.</summary>
@@ -114,7 +197,7 @@ namespace AlchemistsArsenal.Crafting
             BandMin = min01; BandMax = max01;
             float a = (min01 - 0.5f) * _len, b = (max01 - 0.5f) * _len;
             _band.transform.localPosition = At((a + b) * 0.5f);
-            _band.transform.localScale = Size(b - a, 0.22f);
+            _band.transform.localScale = Size(b - a, Face);
         }
 
         /// <summary>
@@ -126,14 +209,14 @@ namespace AlchemistsArsenal.Crafting
             if (_band == null) return;
             if (_green == null)
             {
-                _green = Part(_root, "Perfect", GreenColor, _order + 2, Size(0f, 0.22f), Vector2.zero);
+                _green = Part(_root, "Perfect", GreenColor, _order + 2, Size(0f, Face), Vector2.zero);
                 _band.color = YellowColor;
             }
             min01 = Mathf.Clamp01(min01); max01 = Mathf.Clamp01(Mathf.Max(min01, max01));
             PerfectMin = min01; PerfectMax = max01;
             float a = (min01 - 0.5f) * _len, b = (max01 - 0.5f) * _len;
             _green.transform.localPosition = At((a + b) * 0.5f) + new Vector3(0f, 0f, -0.01f);   // over the yellow
-            _green.transform.localScale = Size(b - a, 0.22f);
+            _green.transform.localScale = Size(b - a, Face);
         }
 
         /// <summary>Where the green zone is now (0 when the gauge has none).</summary>
@@ -148,13 +231,15 @@ namespace AlchemistsArsenal.Crafting
             {
                 float top = (value01 - 0.5f) * _len, bottom = -0.5f * _len;
                 _fill.transform.localPosition = At((top + bottom) * 0.5f);
-                _fill.transform.localScale = Size(top - bottom, 0.13f);
+                _fill.transform.localScale = Size(top - bottom, 3f * Px);
+                _fillEdge.transform.localPosition = _fill.transform.localPosition + new Vector3(0f, 0f, 0.01f);
+                _fillEdge.transform.localScale = Size(top - bottom, 5f * Px);
                 if (color.HasValue) _fill.color = color.Value;
             }
             else if (_needle != null)
             {
                 _needle.transform.localPosition = At((value01 - 0.5f) * _len);
-                if (color.HasValue) _needle.color = color.Value;
+                if (color.HasValue) _knob.color = color.Value;   // the state shows on the head
             }
         }
 
@@ -166,17 +251,27 @@ namespace AlchemistsArsenal.Crafting
                 if (string.IsNullOrEmpty(text)) return;
                 var go = new GameObject("Chalk");
                 go.transform.SetParent(_root, false);
-                go.transform.localPosition = _vertical ? new Vector3(0f, _len * 0.5f + 0.32f, 0f) : new Vector3(0f, 0.38f, 0f);
+                go.transform.localPosition = _vertical ? new Vector3(0f, _len * 0.5f + 0.4f, 0f) : new Vector3(0f, 0.48f, 0f);
                 _text = go.AddComponent<TextMeshPro>();
                 _text.font = UI.UITheme.Mono;
                 _text.fontSize = 2.2f;
                 _text.alignment = TextAlignmentOptions.Center;
-                _text.color = new Color(0.95f, 0.91f, 0.81f);
+                _text.color = new Color(0.89f, 0.91f, 0.86f);
                 _text.textWrappingMode = TextWrappingModes.NoWrap;
                 _text.rectTransform.sizeDelta = new Vector2(3f, 0.5f);
-                _text.sortingOrder = order;
+                _text.sortingOrder = Mathf.Max(order, _order + 8);
+                _tagEdge = Part(go.transform, "TagEdge", new Color(0.48f, 0.32f, 0.20f), _order + 6, Vector3.one, Vector2.zero);
+                _tag = Part(go.transform, "Tag", new Color(0.15f, 0.19f, 0.17f), _order + 7, Vector3.one, Vector2.zero);
             }
-            _text.text = text ?? "";
+            text ??= "";
+            if (_text.text == text) return;
+            _text.text = text;
+            bool shown = text.Length > 0;
+            _tag.enabled = _tagEdge.enabled = shown;
+            if (!shown) return;
+            float width = _text.GetPreferredValues(text).x + 0.2f;
+            _tag.transform.localScale = new Vector3(width, 0.3f, 1f);
+            _tagEdge.transform.localScale = new Vector3(width + 0.1f, 0.4f, 1f);
         }
 
         public void SetVisible(bool on)

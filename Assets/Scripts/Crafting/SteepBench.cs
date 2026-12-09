@@ -38,6 +38,7 @@ namespace AlchemistsArsenal.Crafting
         public const float BenchTopY = -1.9f;
         public const float JarScale = 1.3f;
         private const float SackScale = 1.1f;
+        private const float KilnSackScale = 0.75f * 1.75f;
         private static readonly Vector2 JarLocal = new Vector2(-1.2f, BenchTopY);
         private static readonly Vector2 SackHookLocal = new Vector2(-4.2f, 3.0f);
         private static readonly Vector2 KilnSackLocal = new Vector2(3.0f, BenchTopY);
@@ -79,7 +80,7 @@ namespace AlchemistsArsenal.Crafting
         public Vector2 LidWorld => _lid != null ? (Vector2)_lid.position : LidHomeWorld;
         /// <summary>The sack the green malt is scooped into, for the kiln.</summary>
         public Vector2 KilnSackWorld => _kilnSack != null ? (Vector2)KilnSackBounds.center
-                                                          : (Vector2)transform.position + KilnSackLocal + new Vector2(0f, SackHeight * 0.75f * 0.5f);
+                                                          : (Vector2)transform.position + KilnSackLocal + new Vector2(0f, SackHeight * KilnSackScale * 0.5f);
 
         /// <summary>The sack art's height at scale 1, below its hook.</summary>
         private const float SackHeight = 25f / MaltArt.PPU;
@@ -92,8 +93,8 @@ namespace AlchemistsArsenal.Crafting
                 ActiveOrder tub = TubOrder;
                 SteepStep step = tub != null ? tub.steepStep : SteepStep.Waiting;
                 if (TurnDue && !Vat) return "The bed is matting. Click the jar to turn it.";
-                if (CanScoop) return Vat ? "Sprouted. Drag the malt from the vat into the basket for the kiln."
-                                         : "Sprouted. Drag the malt from the jar into the sack for the kiln.";
+                if (CanScoop) return Vat ? "Sprouted. Drag the malt from the vat into the crate for the kiln."
+                                         : "Sprouted. Drag the malt from the jar into the crate for the kiln.";
                 if (Vat && tub != null && step == SteepStep.Filling) return "Hold on the sack to pour. The vat seals itself at the line.";
                 if (Vat && tub != null && step == SteepStep.Soaking) return "The vat is skimming the husks off the steep.";
                 if (tub != null && step == SteepStep.Germinating)
@@ -225,6 +226,10 @@ namespace AlchemistsArsenal.Crafting
             sack.transform.SetParent(transform, false);
             sack.transform.localPosition = SackHookLocal;
             MaltShared.AddArt(sack.transform, MaltArt.Sack(), 10, SackScale);
+            var peg = new GameObject("SackPeg");   // stays on the wall when the sack is lifted off to pour
+            peg.transform.SetParent(transform, false);
+            peg.transform.localPosition = SackHookLocal;
+            MaltShared.AddArt(peg.transform, MaltArt.SackPeg(), 9, SackScale);
             _sack = sack.transform;
 
             BuildJar();
@@ -232,9 +237,9 @@ namespace AlchemistsArsenal.Crafting
             // The sack the green malt goes into for the kiln, on the bench beside the jar.
             var kilnSack = new GameObject("KilnSack");
             kilnSack.transform.SetParent(transform, false);
-            kilnSack.transform.localPosition = KilnSackLocal + new Vector2(0f, SackHeight * 0.75f + 0.02f);   // hangs from its hook: stand it on the bench
-            // Sprouted malt waits in its own crate (the vat's wicker basket once it is bought): never the dry-seed sack.
-            MaltShared.AddArt(kilnSack.transform, Vat ? MaltArt.SmallBasket() : MaltArt.MaltCrate(), 10, 0.75f);
+            kilnSack.transform.localPosition = KilnSackLocal + new Vector2(0f, SackHeight * 0.75f + 0.02f + 30f / MaltArt.PPU * (KilnSackScale - 0.75f));   // hangs from its hook: stand it on the bench
+            // Sprouted malt waits in its own crate: never the dry-seed sack.
+            MaltShared.AddArt(kilnSack.transform, MaltArt.MaltCrate(), 10, KilnSackScale);
             _kilnSack = kilnSack.transform;
 
             var lid = new GameObject("JarLid");

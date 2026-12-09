@@ -18,6 +18,9 @@ namespace AlchemistsArsenal.Data
         /// <summary>Key into <c>PixelSprites.Buyer</c>.</summary>
         public string PortraitId;
 
+        /// <summary>How they fight once hired (a <see cref="HeroPerks"/> archetype id).</summary>
+        public string Archetype;
+
         /// <summary>What they'd rather have in the flask, regardless of what's out there.</summary>
         public ElementType Favourite;
 
@@ -41,6 +44,7 @@ namespace AlchemistsArsenal.Data
             DisplayName = "Rookie",
             Title = "your own adventurer",
             PortraitId = "rookie",
+            Archetype = HeroPerks.DefaultArchetype,
             Favourite = ElementType.Fire,
             FeeMultiplier = 0.9f,
             Fussiness = 0,
@@ -58,7 +62,7 @@ namespace AlchemistsArsenal.Data
             new CustomerDefinition
             {
                 Id = "herbalist", DisplayName = "Mira Thorn", Title = "hedge-herbalist",
-                PortraitId = "herbalist", Favourite = ElementType.Nature, FeeMultiplier = 0.95f, Fussiness = 0,
+                PortraitId = "herbalist", Archetype = "bulwark", Favourite = ElementType.Nature, FeeMultiplier = 0.95f, Fussiness = 0,
                 Speech = "gu d mor ni ng fren d",
                 Greetings = new[]
                 {
@@ -69,7 +73,7 @@ namespace AlchemistsArsenal.Data
             new CustomerDefinition
             {
                 Id = "merchant", DisplayName = "Otho Vance", Title = "caravan factor",
-                PortraitId = "merchant", Favourite = ElementType.Water, FeeMultiplier = 1.25f, Fussiness = 2,
+                PortraitId = "merchant", Archetype = "marksman", Favourite = ElementType.Water, FeeMultiplier = 1.25f, Fussiness = 2,
                 Speech = "ti me is mo ney wi tch",
                 Greetings = new[]
                 {

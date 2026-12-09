@@ -16,7 +16,7 @@ namespace AlchemistsArsenal.UI.Stations
     public class CauldronStation : StationPanel
     {
         public override string RailName => "Cauldron";
-        public override Sprite RailIcon => PixelSprites.Cauldron();
+        public override Sprite RailIcon => Art.RailIcons.Cauldron();
         public override bool ShowsWorld => true;
         public override bool Complete => AllPast(Systems.BrewStage.Cauldron);
 

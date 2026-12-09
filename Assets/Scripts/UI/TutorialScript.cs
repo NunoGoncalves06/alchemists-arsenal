@@ -137,7 +137,7 @@ namespace AlchemistsArsenal.UI
                 Ready = () => Malt != null && Malt.CanScoop,
                 Done = () => Malt == null || !Malt.CanScoop,
                 Where = () => Malt.Carrying ? LessonTarget.At(Malt.KilnSackBounds.center, 1.1f) : LessonTarget.At(Malt.JarBounds.center, 1.4f),
-                Say = () => Malt.Carrying ? (Malt.Vat ? "Into the basket for the kiln." : "Into the sack for the kiln.")
+                Say = () => Malt.Carrying ? "Into the crate for the kiln."
                                           : "Sprouted. Scoop the green malt from the jar.",
             },
             new Lesson
@@ -147,7 +147,7 @@ namespace AlchemistsArsenal.UI
                 Done = () => Kiln == null || Kiln.KilnOrder != null,
                 Where = () => Kiln.Carrying ? LessonTarget.At(Kiln.KilnTrayWorld, 1.4f) : LessonTarget.At(Kiln.NextBasketBounds.center, 1.1f),
                 Say = () => Kiln.Carrying ? "Spread it on the kiln tray."
-                           : Malt != null && Malt.Vat ? "Take the basket of green malt from the rack." : "Take the sack of green malt from the rack.",
+                           : "Take the crate of green malt from the rack.",
             },
             new Lesson
             {

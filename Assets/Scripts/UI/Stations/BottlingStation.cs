@@ -14,7 +14,7 @@ namespace AlchemistsArsenal.UI.Stations
     public class BottlingStation : StationPanel
     {
         public override string RailName => "Bottling";
-        public override Sprite RailIcon => PixelSprites.Flask(ElementType.Nature);
+        public override Sprite RailIcon => Art.RailIcons.Bottling();
         public override bool ShowsWorld => true;
         public override bool Complete => AllPast(Systems.BrewStage.Bottling);
 

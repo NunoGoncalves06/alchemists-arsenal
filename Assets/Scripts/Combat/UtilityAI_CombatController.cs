@@ -118,7 +118,9 @@ namespace AlchemistsArsenal.Combat
             RebuildAmmo();
         }
 
-        private void OnEnable() => _nextDecisionTime = Time.time;
+        private float _firstDecisionDelay;
+
+        private void OnEnable() => _nextDecisionTime = Time.time + _firstDecisionDelay;
 
         private void Update()
         {
@@ -233,8 +235,11 @@ namespace AlchemistsArsenal.Combat
         /// <summary>The hero's level damage scale this fighter was given (HeroStats.DamageScale).</summary>
         public float LevelDamageScale => levelDamageScale;
 
-        public void ConfigureHero(ElementType heroAffinity, float heroLevelDamageScale)
+        /// <param name="firstDecisionDelay">Staggers the party so it does not throw in volleys;
+        /// set before the object is activated.</param>
+        public void ConfigureHero(ElementType heroAffinity, float heroLevelDamageScale, float firstDecisionDelay = 0f)
         {
+            _firstDecisionDelay = Mathf.Max(0f, firstDecisionDelay);
             affinity = heroAffinity;
             levelDamageScale = Mathf.Max(0.1f, heroLevelDamageScale);
         }

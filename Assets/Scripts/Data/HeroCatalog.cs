@@ -135,10 +135,12 @@ namespace AlchemistsArsenal.Data
                     if (c.Id != "envoy") pool.Add(c);
             CustomerDefinition who = pool[rng.Next(0, pool.Count)];
 
-            var arch = HeroPerks.Archetypes[rng.Next(0, HeroPerks.Archetypes.Length)];
+            // Drawn and dropped: the fighting style belongs to the person now, and the
+            // element draw below must not shift.
+            rng.Next(0, HeroPerks.Archetypes.Length);
 
             return NewHire(who.DisplayName, count, MissingAffinity(roster, rng),
-                arch.Id, who.PortraitId);
+                who.Archetype, who.PortraitId);
         }
 
         /// <summary>

@@ -159,7 +159,7 @@ namespace AlchemistsArsenal.Story
 
         /// <summary>The main menu's line, once the story is over.</summary>
         public static string MenuSubtitle(RunState s) => s != null && s.endingSeen
-            ? "the kettle is on · the shop is open · the Coven is still out there"
-            : "brew in the morning · fight in the afternoon · pay the rent at night";
+            ? "The kettle is on, the shop is open, the Coven is still out there."
+            : "Brew in the morning, fight in the afternoon, count the coins at night.";
     }
 }

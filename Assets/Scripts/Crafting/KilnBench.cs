@@ -34,9 +34,10 @@ namespace AlchemistsArsenal.Crafting
         private const float KilnScale = 1.2f;
         private static readonly Vector2 KilnLocal = new Vector2(0.6f, BenchTopY);
         private static readonly Vector2 PileLocal = new Vector2(4.6f, BenchTopY);
-        private static readonly Vector2 RackLocal = new Vector2(-2.5f, BenchTopY);
+        private static readonly Vector2 RackLocal = new Vector2(-2.37f, BenchTopY);   // big baskets, between the view's edge and the kiln
+        private const float RackScale = 1.05f;
 
-        private const float RackSpacing = 0.75f;
+        private const float RackSpacing = 0.6f;
 
         /// <summary>
         /// Where basket <paramref name="slot"/> stands (bench-local x) when <paramref name="count"/> are
@@ -102,7 +103,7 @@ namespace AlchemistsArsenal.Crafting
         public Vector2 KilnTrayWorld => _kilnT != null ? KP(22f, MaltArt.KilnTrayY - 1f) : (Vector2)transform.position;
         public Vector2 FireboxWorld => _kilnT != null ? ArchCentre : (Vector2)transform.position;
         /// <summary>The rack of sacks of green malt waiting for the kiln.</summary>
-        public Vector2 RackWorld => (Vector2)transform.position + RackLocal + new Vector2(0f, SackHeight * 0.3f);
+        public Vector2 RackWorld => (Vector2)transform.position + RackLocal + new Vector2(0f, SackHeight * 0.5f);
 
         /// <summary>The basket a hand takes next: the first on the rack (the oldest order waiting).</summary>
         public Bounds NextBasketBounds => _rackSacks.Count > 0 && _rackSacks[0].enabled
@@ -183,14 +184,15 @@ namespace AlchemistsArsenal.Crafting
             MaltShared.AddArt(pile.transform, MaltArt.LogPile(), 10, 1f);
             if (Draught) BuildConveyor();
 
-            // The rack: one crate of sprouted malt (a wicker basket with the vat) per order waiting for the kiln.
+            // The rack: one crate of sprouted malt per order waiting for the kiln.
             for (int i = 0; i < RunState.MaxParty; i++)   // one per fighter at most
             {
                 var s = new GameObject("RackSack" + i);
                 s.transform.SetParent(transform, false);
                 // The art hangs from its pivot: raise it by its own height to stand on the bench.
-                s.transform.localPosition = new Vector2(RackSlotX(i, 1), RackLocal.y + SackHeight * 0.6f + 0.02f);
-                var art = MaltShared.AddArt(s.transform, MaltShared.HasUpgrade(UpgradeCatalog.SteepingVat) ? MaltArt.SmallBasket() : MaltArt.MaltCrate(), 10 + i, 0.6f);
+                // (the canvas is 30 px tall, 5 more than SackHeight: the bottom stays where it was at the old 0.6 scale)
+                s.transform.localPosition = new Vector2(RackSlotX(i, 1), RackLocal.y + SackHeight * 0.6f + 0.02f + 30f / MaltArt.PPU * (RackScale - 0.6f));
+                var art = MaltShared.AddArt(s.transform, MaltArt.MaltCrate(), 10 + RunState.MaxParty - i, RackScale);   // the one a hand takes is in front
                 art.enabled = false;
                 _rackSacks.Add(art);
             }

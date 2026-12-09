@@ -64,8 +64,8 @@ namespace AlchemistsArsenal.DebugTools
 
         private static DefeatTips.Facts Facts(PotionGrade grade = PotionGrade.Great, int fighters = 3, int needed = 3,
             int tier = 2, int tierNeeded = 2, ElementType flask = ElementType.Fire, ElementType counter = ElementType.Fire,
-            int withdrew = 0, bool vials = true, bool bandolier = true, int lowestLevel = HeroCatalog.MaxLevel)
-            => new DefeatTips.Facts(grade, fighters, needed, tier, tierNeeded, flask, counter, withdrew, vials, bandolier, lowestLevel);
+            int withdrew = 0, bool vials = true, bool bandolier = true, int lowestLevel = HeroCatalog.MaxLevel, int levelNeeded = 1)
+            => new DefeatTips.Facts(grade, fighters, needed, tier, tierNeeded, flask, counter, withdrew, vials, bandolier, lowestLevel, levelNeeded);
 
         private void TestDefeatTips()
         {
@@ -101,6 +101,13 @@ namespace AlchemistsArsenal.DebugTools
                 withdrew: 1, vials: false, bandolier: false, lowestLevel: 1));
             Check(everything.Count == 3, $"tips: never more than three ({everything.Count})");
             Check(new HashSet<DefeatTips.Tip>(everything).Count == everything.Count, "tips: no tip twice");
+
+            var green = Facts(grade: PotionGrade.Okay, lowestLevel: 1, levelNeeded: 2);
+            var levelTips = DefeatTips.For(green);
+            Check(levelTips[0] == DefeatTips.Tip.LevelUp && !levelTips.Contains(DefeatTips.Tip.Levels)
+                  && DefeatTips.Text(DefeatTips.Tip.LevelUp, green).Contains("level 2"),
+                $"tips: a level 1 party on the Peak is told the level it needs, first ({string.Join(",", levelTips)})");
+            Check(BiomeLibrary.Needs(BiomeLibrary.Count - 1).Contains("level 2"), "tips: the map names the Peak's level");
 
             var two = DefeatTips.For(Facts(fighters: 1, needed: 2, lowestLevel: 1));
             Check(two.Count >= 2, $"tips: one real reason still comes with a second useful tip ({string.Join(",", two)})");
