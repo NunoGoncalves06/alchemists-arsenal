@@ -4,6 +4,7 @@
 #   pwsh tools/release.ps1                 # the version in Project Settings (Player > Version)
 #   pwsh tools/release.ps1 -Version 0.2.0
 #   pwsh tools/release.ps1 -Beta           # a pre-release built from dev, for testers
+#   pwsh tools/release.ps1 -NoPublish      # build, check and pack only; nothing goes to GitHub
 #
 # Before running: close the Unity Editor (one Unity per project), set the version in
 # Project Settings, and write the release notes in docs/releases/v<version>.md.
@@ -16,7 +17,8 @@ param(
     [string]$Project = (Resolve-Path "$PSScriptRoot\..").Path,
     [string]$WslDistro = "Ubuntu",
     # A test build: marked as a pre-release on GitHub and tagged on dev, not main.
-    [switch]$Beta
+    [switch]$Beta,
+    [switch]$NoPublish
 )
 $ErrorActionPreference = "Stop"
 
@@ -75,6 +77,8 @@ if ($LASTEXITCODE -eq 0 -and $wslStage) {
 }
 
 foreach ($f in $winZip, $linuxTar) { "{0}: {1:N1} MB" -f (Split-Path $f -Leaf), ((Get-Item $f).Length / 1MB) }
+
+if ($NoPublish) { Write-Host "Packed in $stageRoot; not published."; return }
 
 Write-Host "Publishing $tag..."
 if ($Beta) {
