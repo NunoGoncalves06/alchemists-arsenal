@@ -2,7 +2,7 @@
 
 You run a small potion shop at the edge of the map. Every morning adventurers come to your counter, and you brew their bombs by hand. In the afternoon they carry those bombs down the road and fight with them, so what happens out there depends on what you made in the morning. A sloppy brew means weaker bombs, and fewer of them.
 
-It's a 2D shop sim and auto-battler for Windows and Linux, made in Unity. The current version is 0.1.2.
+It's a 2D shop sim and auto-battler for Windows and Linux, made in Unity. The current version is 1.0.0.
 
 ![Brewing at the cauldron](docs/readme/morning-cauldron.png)
 
@@ -16,7 +16,7 @@ Every gauge has a narrow green zone with yellow around it. Yellow counts, green 
 
 ### Afternoon
 
-Your fighters set out without you. They pick their own targets, keep their distance and throw what you brewed, wave after wave. You watch, and you can speed the fight up or pause it.
+Your fighters set out without you. They pick their own targets, keep their distance and throw what you brewed, wave after wave. Each of them has their own habits: one fights close, one hangs back for the right target, one keeps throwing while hurt, and they give each other room. You watch, and you can speed the fight up or pause it.
 
 ### Evening
 
@@ -32,7 +32,7 @@ There are five roads, each harder than the one before. The first three:
 - Cinder Peaks, home to Emberlings and Cinder Hounds, with the Elder Woodwose waiting at the end.
 - Frostbite Caverns, full of Frostkin, and Rime Wraiths fast enough to run down a fighter who came alone.
 
-After those come the Venom Swamp and the Coven's Peak. You can hire two more fighters, and the later roads need them.
+After those come the Venom Swamp and the Coven's Peak. You can hire two more fighters, and the later roads need them. The road map says what each road asks for before you set out.
 
 Every monster has an element, and so does every flask. The right one hits twice as hard, unless the brew is Poor: then its element stops counting.
 
@@ -81,8 +81,8 @@ Build from **File > Build Profiles** (Windows x64, or Linux x64 with the Linux B
 
 ## Credits
 
-The music was generated with Google's generative AI. The pixel art, sound effects and voices were made for this game.
+The music was generated with Google's generative AI. The pixel art, sound effects and voices were made for this game. Most of the art and every sound effect and voice are produced by code in this project or by its own drawing scripts.
 
 ## License
 
-All rights reserved. You can download and play the game, but the code, art and music may not be reused without permission. See [LICENSE](LICENSE). The fonts (Gelasio, Selawik and Inconsolata) are used under the SIL Open Font License, with their licences in `Assets/Resources/Fonts`.
+All rights reserved. You can download and play the game, but the code, art and music may not be reused without permission. See [LICENSE](LICENSE). The fonts (Grenze Gotisch and Jersey 15) are used under the SIL Open Font License, with their licences in `Assets/Resources/Fonts`.

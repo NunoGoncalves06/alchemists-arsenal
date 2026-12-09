@@ -1,16 +1,16 @@
 # Design gaps
 
-> Companion to `DESIGN.md`: what is still missing or wrong in 0.1.2 (2026-12-01). The first
+> Companion to `DESIGN.md`: what is still missing or wrong in 1.0.0 (2026-12-09). The first
 > version of this file listed what the game lacked before the day loop, the screens, the
 > saves, the story, the sound and the tutorial were built. Those are all in the game now.
 
 ## By rubric category
 
-| # | Category | State in 0.1.2 |
+| # | Category | State in 1.0.0 |
 |---|---|---|
 | 1 | Gameplay and mechanics | Built: a 0 to 100 flask made by hand decides the afternoon's fight |
 | 2 | Story | Built: animated scenes and a twelve-page illustrated diary |
-| 3 | Assets | Sprites and backdrops are drawn in code; effects and voices are synthesised. The music was generated with Google's generative AI |
+| 3 | Assets | Sprites and backdrops are drawn in code or by the project's own drawing scripts; effects and voices are synthesised. The music was generated with Google's generative AI |
 | 4 | Size and levels | Built: five roads, four guardian fights |
 | 5 | Physics | Built: every bench, the thrown flasks, knockback, ice and bog |
 | 6 | Usability | Built: spotlight tutorial, pause, save slots, settings |
@@ -19,6 +19,8 @@
 
 ## Open
 
+- **The new fighter movement** has been measured by the test suites, not judged by hand in a long play.
+- **The Caverns' ask is on the safe side.** Two fighters with Okay flasks can still sometimes win it.
 - **The guardian's ward blocks the wrong element.** Heavy Fire damage raises a Water ward, so
   Fire still lands in full, and a fighter carrying Water stops throwing until it ends.
 - **The AI never chooses a flask.** Each fighter carries one kind, so it only picks a target.

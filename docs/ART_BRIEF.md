@@ -1,13 +1,14 @@
 # Art brief — Alchemist's Arsenal
 
-> For 0.1.2. The manifest below is the first redraw list; the shop, guardians, backdrops and
+> For 1.0.0. The manifest below is the first redraw list; the shop, guardians, backdrops and
 > story scenes are now drawn as "Procedural art" at the end of this file says.
 
 Two things live here:
 1. **What ships now** — every sprite is made in code: typed grids in
    `Assets/Scripts/Art/PixelSprites.cs` and its partial files, and shapes drawn with
    `PixelCanvas`, baked to point-filtered textures at load. No asset-store content,
-   no image files.
+   the one exception is `Assets/Resources/Art`, where a drawn PNG (saved as `.bytes`) replaces
+   the code-built sprite of the same key.
 2. **How the team upgrades it** — redraw any sprite at the same pixel size in an
    editor and assign it to the matching data field; the code already falls back
    to `PixelSprites` when the field is null. No code change.
@@ -100,6 +101,8 @@ That error had two causes, both handled in code now, but the clean fix is:
 
 
 ## Procedural art (2026-09)
+Since 1.0.0 many of these are overridden by drawn files in `Assets/Resources/Art` (see DESIGN.md §12.9).
+
 Everything that is not a hand-typed grid is drawn from geometry with
 `PixelCanvas`, in the same style as the grids:
 - 16 px per world unit, the same pixel size as the characters;

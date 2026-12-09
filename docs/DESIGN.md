@@ -1,6 +1,6 @@
 # Alchemist's Arsenal — Game & UI/UX Design
 
-> **Version:** 0.5, for game version 0.1.2 (2026-12-01)
+> **Version:** 1.0, for game version 1.0.0 (2026-12-09)
 >
 > **How to read it:** §2 and §12 describe the game as it is. §1 and §3 to §11 are the
 > original plan, kept for its reasoning; where they disagree with §12, §12 wins.
@@ -51,8 +51,9 @@ afternoon damage, payout, and elemental effectiveness.
 ### 1.1 Idea: hiring & raising heroes `[idea]`
 
 > **Status: partly built.** Hiring, levels (1 to 5), an element perk and three fighting
-> styles (Skirmisher, Marksman, Bulwark) are in the game. Personalities, traits picked
-> at milestones, wages and loyalty are still ideas.
+> styles (Skirmisher, Marksman, Bulwark) are in the game, one fixed style per person:
+> they keep their own space, and they circle and throw out of step. Reactions outside the fight, traits picked at milestones, wages
+> and loyalty are still ideas.
 
 **Core idea.** Adventurers aren't interchangeable carriers for your potions.
 They're people you *choose* and *grow*. **Your potions + their skills = the fight.**
@@ -1051,7 +1052,7 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   Vials → Bandolier (+5 then +8 ammo), Thick Boots → Hardened Leathers (+30 then
   +50 HP), and Quick Hands (−25% cooldown). `UpgradeCatalog.RoadTier` reads a run's
   kit as 0, 1 (all first-tier) or 2 (everything).
-- **The difficulty curve (2026-11-10).** `BiomeLibrary.FightersNeeded`, `RoadTierNeeded`
+- **The difficulty curve (2026-11-10).** `BiomeLibrary.FightersNeeded`, `RoadTierNeeded`, `LevelNeeded`
   and `GradeNeeded` state what each road asks for, and the biome map shows it against the
   party you have.
 
@@ -1059,9 +1060,9 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   |---|---|---|
   | Whispering Woods | 1 fighter, nothing bought, any flask (Poor wins) | — |
   | Cinder Peaks | 1 fighter, nothing bought, a Great flask | Okay or Poor alone lose to the Woodwose |
-  | Frostbite Caverns | 2 fighters, first road tier, Okay flasks | one fighter with that kit and a Great flask loses |
+  | Frostbite Caverns | 2 fighters, first road tier, Great flasks | one fighter with that kit and a Great flask loses |
   | Venom Swamp | 2 fighters, first road tier, Great flasks | one fighter loses; Poor flasks lose |
-  | The Coven's Peak | 3 fighters, every road upgrade, Okay flasks | two fighters (even with Great) lose; Poor flasks lose |
+  | The Coven's Peak | 3 fighters at level 2, every road upgrade, Okay flasks | two fighters (even with Great) lose; Poor flasks lose |
 
   A road is the same fight on every visit: no day enters into it (the spawner is seeded by
   the road alone, and the old day-1 damage bonus is gone). The Counter weighs a road by the
@@ -1157,3 +1158,21 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   Each fighter carries one kind of flask, so the AI picks targets, not flasks. Throws are
   not aimed ahead of a moving monster. Cluster size and closing speed are worked out for
   each throw but no consideration scores them.
+
+### 12.9 The 1.0 look and fighters of their own
+- **The shop is the interface.** Screens are built from the shop's materials (oak, paper,
+  slate, brass) with Grenze Gotisch for headings and Jersey 15 for text, and each bench has
+  its own sign on the rail. This replaces the visual language of §5 where they differ.
+- **Drawn sprites.** A PNG saved as `Assets/Resources/Art/<sprite key>.bytes` replaces the
+  sprite the code would build under that key (`Art/NewArt`). Canvas size must match, so
+  colliders, drag areas and pivots stay as they were. Bench backdrops, arena backdrops, the
+  guardians and the old cauldron are unchanged.
+- **One gauge.** `Crafting/BenchGauge` is a measuring stick shared by all five benches.
+- **Fighters of their own.** Each person has one fixed style. The style also sets how much
+  room they keep from allies and how often they turn their circle; neighbours in the line-up
+  circle opposite ways and their first throws are staggered.
+- **Balance.** The Caverns ask for Great flasks and the Peak for fighters at level 2
+  (`BiomeLibrary.GradeNeeded`, `LevelNeeded`).
+- **Fixes.** The crusher's ram only moves up and down, so leaves cannot knock it out of its
+  frame; the kiln's malt sits on the drying tray; the steeping sack hangs from a peg. Sprouted malt
+  travels in one bigger crate, with or without the Steeping Vat.
