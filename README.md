@@ -1,8 +1,8 @@
 # Alchemist's Arsenal
 
-You run a small potion shop at the edge of the map. Every morning adventurers come to your counter, and you brew their bombs by hand. In the afternoon they carry those bombs down the road and fight with them, so what happens out there depends on what you made in the morning. A sloppy brew means weaker bombs, and fewer of them.
+You run a small potion shop at the edge of the map. Every morning adventurers come to your counter, and you brew their flasks by hand. In the afternoon they carry those flasks down the road and fight with them, so what happens out there depends on what you made in the morning. A sloppy brew means weaker flasks, and fewer of them.
 
-It's a 2D shop sim and auto-battler for Windows and Linux, made in Unity. The current version is 2.0.0.
+It's a shop sim and auto-battler with a stylised 3D look and 2D physics, for Windows and Linux, made in Unity. The current version is 2.0.0.
 
 ![Brewing at the cauldron](docs/readme/morning-cauldron.png)
 
@@ -10,7 +10,7 @@ It's a 2D shop sim and auto-battler for Windows and Linux, made in Unity. The cu
 
 ### Morning
 
-Each fighter in your party picks a job at the counter, and every job is a potion you make yourself. You toss leaves into the tub and crush them with the stone pestle, push the brew round the cauldron so it keeps turning at the right speed, then pour it into that fighter's own flask, cork it and hand it over. The benches run on 2D physics: the brew coasts between pushes, a careless pour spills and a hasty strike scatters the leaves. Later roads start further back: you soak the seeds, let them sprout in a basket, and dry their leaves over the kiln. The kiln and the cauldron burn logs. A pile comes every morning, and you can buy more in the evening.
+Each fighter in your party picks a job at the counter, and every job is a potion you make yourself. You toss leaves into the tub and crush them with the stone pestle, push the brew round the cauldron so it keeps turning at the right speed, then press it into that fighter's own flask, cork it, label it and hand it over. The benches run on 2D physics: the brew coasts between pushes, a press turned too fast floods the flask and a hasty strike scatters the leaves. Later roads start further back: you soak the seeds, let them sprout in a basket, and dry their leaves over the kiln. The kiln and the cauldron burn logs. A pile comes every morning, and you can buy more in the evening.
 
 Every gauge has a narrow green zone with yellow around it. Yellow counts, green pays the most, and a perfect flask needs a morning kept on the green.
 
@@ -72,6 +72,10 @@ The game is played with the mouse.
 
 - Windows 10 or 11, 64-bit, with a DirectX 11 graphics card
 - or Linux x86_64 (Ubuntu 22.04 or similar), with a graphics card that supports Vulkan or OpenGL 4.5
+
+## Design documents
+
+The [final report](docs/Alchemists_Arsenal_10-pager.pdf) covers the whole game in 17 pages. The full design is in [DESIGN.md](docs/DESIGN.md), and what each version brought is in [ROADMAP.md](docs/ROADMAP.md).
 
 ## Building from source
 

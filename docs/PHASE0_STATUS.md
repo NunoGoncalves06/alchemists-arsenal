@@ -1,7 +1,7 @@
 # Phase 0 — "Level-2 Floor" — build status
 
 > **Closed.** This is the record of Phase 0 as it was in September 2026. The game has moved
-> on to 0.1.2: see `DESIGN.md` §12 for what it is now and `DESIGN_GAPS.md` for what is open.
+> on to 2.0.0: see `DESIGN.md` §12 for what it is now and `DESIGN_GAPS.md` for what is open.
 
 Implemented against `ROADMAP.md` Phase 0. Verified: `dotnet build` of a
 scratch csproj over all `Assets/Scripts/**/*.cs` — **0 errors** (Unity CLI is not

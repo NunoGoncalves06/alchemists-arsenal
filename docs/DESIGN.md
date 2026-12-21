@@ -1,6 +1,6 @@
 # Alchemist's Arsenal — Game & UI/UX Design
 
-> **Version:** 2.0, for game version 2.0.0 (in preparation)
+> **Version:** 2.0, for game version 2.0.0
 >
 > **How to read it:** §2 and §12 describe the game as it is. §1 and §3 to §11 are the
 > original plan, kept for its reasoning; where they disagree with §12, §12 wins.
