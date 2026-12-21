@@ -15,15 +15,17 @@ namespace AlchemistsArsenal.Art
         /// <summary>The drawing for <paramref name="key"/>, or null. The pivot is 0..1.</summary>
         public static Texture2D Texture(string key)
         {
-            var file = Resources.Load<TextAsset>("Art/" + key);
+            TextAsset file = Look.On ? Resources.Load<TextAsset>(Look.Folder + key) : null;
+            bool smooth = file != null && Look.Smooth;
+            if (file == null) file = Resources.Load<TextAsset>("Art/" + key);
             if (file == null) return null;
-            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, smooth);
             if (!tex.LoadImage(file.bytes))
             {
                 Debug.LogError($"[NewArt] Art/{key} is not a readable image.");
                 return null;
             }
-            tex.filterMode = FilterMode.Point;
+            tex.filterMode = smooth ? FilterMode.Trilinear : FilterMode.Point;
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.name = "art_" + key;
             return tex;
@@ -40,7 +42,7 @@ namespace AlchemistsArsenal.Art
             for (int i = 0; i < px.Length; i++)
                 if (px[i].a > 0) px[i] = new Color32(255, 255, 255, px[i].a);
             var white = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false)
-            { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = tex.name + "_white" };
+            { filterMode = tex.filterMode, wrapMode = TextureWrapMode.Clamp, name = tex.name + "_white" };
             white.SetPixels32(px);
             white.Apply(false, true);
             Silhouettes[sprite] = Sprite.Create(white, area, pivot01, ppu, 0, SpriteMeshType.FullRect);

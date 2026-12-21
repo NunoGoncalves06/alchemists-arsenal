@@ -48,6 +48,9 @@ namespace AlchemistsArsenal.Art
         public static bool TryGet(string key, out Sprite sprite) =>
             _baked.TryGetValue(key, out sprite) && sprite != null;
 
+        /// <summary>Files a sprite made elsewhere under <paramref name="key"/>.</summary>
+        public static Sprite Keep(string key, Sprite sprite) => _baked[key] = sprite;
+
         /// <summary>Colour every pixel <paramref name="inside"/> says is in the shape.</summary>
         public void Fill(Func<int, int, bool> inside, Func<int, int, Color32> color)
         {
@@ -119,9 +122,10 @@ namespace AlchemistsArsenal.Art
             Texture2D drawn = NewArt.Texture(key);
             if (drawn != null)
             {
-                if (drawn.width != W || drawn.height != H)
+                int k = Mathf.Max(1, drawn.width / W);   // finer art in the same frame: same bounds, same size
+                if (drawn.width != W * k || drawn.height != H * k)
                     Debug.LogError($"[NewArt] Art/{key} is {drawn.width}x{drawn.height}, the sprite is {W}x{H}.");
-                return _baked[key] = NewArt.Make(drawn, ppu, pivot01);
+                return _baked[key] = NewArt.Make(drawn, ppu * k, pivot01);
             }
             var s = Upload(key, _px, ppu, pivot01);
             _baked[key] = s;

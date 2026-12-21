@@ -3,8 +3,7 @@ using UnityEngine;
 namespace AlchemistsArsenal.Art
 {
     /// <summary>
-    /// The shop behind the benches: shelves of stoppered jars, stubby candles,
-    /// bundles of drying herbs. The benches used to stand in front of a bare stone
+    /// The shop behind the benches: shelves of stoppered jars, stubby candles. The benches used to stand in front of a bare stone
     /// wall. Same style and scale as <see cref="ShopArt"/> (16 px per unit, ink
     /// outline, light from the upper left).
     /// </summary>
@@ -73,35 +72,6 @@ namespace AlchemistsArsenal.Art
             c.Fill((x, y) => PixelCanvas.InEllipse(x, y, 3.5f, 1.2f, 1.1f, 1.8f), (x, y) => y < 1 ? X(0xfff2c0) : X(0xf6c04a));
             c.Outline(K);
             return c.Bake(key, PPU, new Vector2(0.5f, 0f));
-        }
-
-        /// <summary>A bundle of drying herbs tied with twine, pivot at the knot (top).</summary>
-        public static Sprite HerbBundle(int variant)
-        {
-            int v = Mathf.Abs(variant) % 3;
-            string key = "prop_herbs" + v;
-            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 14, h = 26;
-            var c = new PixelCanvas(w, h);
-            var leaf = v == 0 ? new[] { X(0x1f3a1f), X(0x4f7a3a), X(0x7aa25a) }
-                     : v == 1 ? new[] { X(0x3a3a1a), X(0x6a6a2a), X(0x9a9a4a) }
-                              : new[] { X(0x3a1a2a), X(0x6a3a5a), X(0x9a6a8a) };
-            // Stems fanning down from the knot, leaves along them.
-            for (int k = 0; k < 6; k++)
-            {
-                float ex = 2 + k * 2f, ey = 20 + N(k, v, 3) * 5f;
-                c.Line(7, 4, ex, ey, 1f, X(0x4a3a22));
-                for (int t = 6; t < (int)ey; t += 3)
-                {
-                    float lx = 7 + (ex - 7) * (t - 4) / (ey - 4);
-                    c.Set((int)lx - 1, t, S(leaf, 0.3f + N(k, t, 5) * 0.6f, (int)lx, t));
-                    c.Set((int)lx + 1, t + 1, S(leaf, 0.2f + N(t, k, 6) * 0.6f, (int)lx, t));
-                }
-            }
-            c.Fill((x, y) => y >= 3 && y <= 5 && x >= 5 && x <= 9, (x, y) => X(0xc9a25a));   // the twine
-            c.Line(7, 0, 7, 3, 1f, X(0xa07b3a));
-            c.Outline(K);
-            return c.Bake(key, PPU, new Vector2(0.5f, 1f));
         }
 
         public static Sprite CandleGlow() => PixelCanvas.Glow("prop_candle_glow", 16, new Color32(246, 192, 74, 255), PPU);

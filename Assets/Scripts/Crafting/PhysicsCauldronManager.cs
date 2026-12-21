@@ -106,6 +106,9 @@ namespace AlchemistsArsenal.Crafting
         private float nextDeductionTime;
         private bool wasInBand = true;
         private bool mouseOverPot;
+        private bool _gripped;
+        /// <summary>The hand spoon's drawn area in the world (handle and blade), set by the view each frame; null when there is none.</summary>
+        public Bounds? SpoonBounds;
         private bool everStirred;
         private int _paidChunks;
         private float _scorch, _slosh, _slowFor, _spillCooldownLeft;
@@ -152,7 +155,16 @@ namespace AlchemistsArsenal.Crafting
         /// mash itself when it takes the order: the band the mix earned, and the leaves
         /// falling in. A second fighter's mash simply waits its turn.
         /// </summary>
-        public ActiveOrder Working { get; private set; }
+        private ActiveOrder _working;
+        public ActiveOrder Working
+        {
+            get
+            {
+                if (_working != null && CraftingManager.Instance != null && !CraftingManager.Instance.Holds(_working)) _working = null;   // replaced order
+                return _working;
+            }
+            private set => _working = value;
+        }
 
         /// <summary>The order the pot can still act on: <see cref="Working"/>, while it is at the Cauldron.</summary>
         private ActiveOrder Order => Working != null && Working.stage == BrewStage.Cauldron ? Working : null;
@@ -204,6 +216,9 @@ namespace AlchemistsArsenal.Crafting
         /// </summary>
         public bool MixtureReady => CraftingManager.Instance == null || Order != null;
 
+        /// <summary>There was no log left for this brew: it cooks just as well on what still glows.</summary>
+        public bool OnEmbers { get; private set; }
+
         private void BindNext()
         {
             var cm = CraftingManager.Instance;
@@ -212,6 +227,7 @@ namespace AlchemistsArsenal.Crafting
             if (next == null || next == Working) return;
 
             Working = next;
+            OnEmbers = !Data.LogStock.Take(SaveSystem.Instance != null ? SaveSystem.Instance.State : null);   // one under every pot
             int day = SaveSystem.Instance != null && SaveSystem.Instance.State != null ? SaveSystem.Instance.State.day : 1;
             // A fresh brew, and each fighter's recipe turns its own way.
             BeginBrew(day + next.queueIndex);
@@ -391,7 +407,18 @@ namespace AlchemistsArsenal.Crafting
             // Unattended, the spoon is not in the player's hand at all; and there is
             // nothing to stir until the leaves are crushed and in.
             // With the clockwork stirrer bought there is no spoon at all: the paddle has the pot.
-            mouseOverPot = !AutoStir && Attended && MixtureReady && surface.sqrMagnitude <= (R * 1.15f) * (R * 1.15f);
+            // Only a held button stirs, never a hover. A press on the brew or anywhere on the spoon (handle and blade)
+            // takes hold of it, and the hold lasts until the button is let go, wherever the hand goes.
+            bool can = !AutoStir && Attended && MixtureReady;
+            if (!Pointer.Held || !can) _gripped = false;
+            else if (!_gripped && Pointer.PressedThisFrame)
+            {
+                Vector2 w = Pointer.World(_cam != null ? _cam : Camera.main);
+                bool onSpoon = SpoonBounds.HasValue && SpoonBounds.Value.Contains(new Vector3(w.x, w.y, SpoonBounds.Value.center.z));
+                _gripped = onSpoon || surface.sqrMagnitude <= (R * 1.15f) * (R * 1.15f);
+            }
+            else if (!_gripped && surface.sqrMagnitude <= (R * 1.15f) * (R * 1.15f)) _gripped = true;   // a held press that slides onto the brew
+            mouseOverPot = can && _gripped;
 
             TrackSpin(surface);
             if (ClockworkTurning) everStirred = true;

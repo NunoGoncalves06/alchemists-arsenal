@@ -143,8 +143,9 @@ namespace AlchemistsArsenal.Combat
                 enragedSpeed: 1.3f, wardSpeed: 0.7f);
             def.ConfigureIdentity("Mother of the Peak", "matriarch", 1.8f, new Vector2(0f, 2.7f));
             def.ConfigureStory("matriarch", 0, broken: false);
-            // The last guardian barely shrinks for a small party: the Peak needs hired fighters.
-            def.ConfigurePartyScale(0.75f, 0.85f, 1f, 1.2f);
+            // The last road needs a party of three: one or two fighters face four times her health,
+            // more than their flasks can take down.
+            def.ConfigurePartyScale(4f, 4f, 1f, 1.2f);
             return def;
         }
 

@@ -72,7 +72,7 @@ namespace AlchemistsArsenal.Combat
             _lastHitTime = Time.time;
         }
 
-        private void Update()
+        private void FixedUpdate()   // the fixed clock: the same fight at every speed
         {
             float dt = Time.deltaTime;
 

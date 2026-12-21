@@ -11,10 +11,11 @@ namespace AlchemistsArsenal.UI
 {
     // ------------------------------------------------------------------- Boot
 
-    public class BootScreen : GameScreen
+    public partial class BootScreen : GameScreen
     {
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Ground, Rt);
 
             var crest = new GameObject("Crest", typeof(RectTransform)).AddComponent<UnityEngine.UI.Image>();
@@ -31,7 +32,7 @@ namespace AlchemistsArsenal.UI
             logo.rectTransform.anchorMax = new Vector2(0.9f, 0.48f);
             logo.rectTransform.offsetMin = logo.rectTransform.offsetMax = Vector2.zero;
 
-            var tag = UIFactory.Label(transform, "pixel art and sound made for this game. Music made with AI", UITheme.SizeSmall,
+            var tag = UIFactory.Label(transform, "Art and sound made for this game, except the credited packs. Music made with AI", UITheme.SizeSmall,
                 UITheme.TextLow, TextAlignmentOptions.Bottom);
             UIFactory.Stretch(tag.rectTransform, 24f);
         }
@@ -47,7 +48,7 @@ namespace AlchemistsArsenal.UI
 
     // --------------------------------------------------------------- Main menu
 
-    public class MainMenuScreen : GameScreen
+    public partial class MainMenuScreen : GameScreen
     {
         private Button _continue, _otherSaves;
         private TextMeshProUGUI _warn, _sub, _summary, _slotLine;
@@ -60,6 +61,7 @@ namespace AlchemistsArsenal.UI
 
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Ground, Rt);
 
             // The shop itself fills the screen, with the people in it: Nell, Tam, the fighters.
@@ -160,6 +162,7 @@ namespace AlchemistsArsenal.UI
             // Nothing to continue: no card at all, and New game is the first thing on the page.
             if (_card != null) _card.SetActive(latest != null);
             if (_continue != null) _continue.interactable = latest != null;
+            if (_rows != null) UIFactory.Place(_rows, 0f, latest != null ? 0f : 0.31f, 1f, latest != null ? 0.5f : 0.81f);
             if (latest != null)
             {
                 _summary.text = $"Day {latest.day} at {BiomeLibrary.Name(latest.TargetBiomeIndex)}, {latest.gold} g";
@@ -168,7 +171,7 @@ namespace AlchemistsArsenal.UI
                 for (int i = 0; i < SaveSystem.Slots; i++) if (SaveSystem.Instance.Peek(i) != null) saves++;
                 _otherSaves.gameObject.SetActive(saves > 1);
                 // The card fits what it holds: a row taller when it offers the other saves.
-                UIFactory.Place((RectTransform)_card.transform, 0.05f, saves > 1 ? 0.525f : 0.56f, 0.36f, 0.72f);
+                if (!Art.Look.On) UIFactory.Place((RectTransform)_card.transform, 0.05f, saves > 1 ? 0.525f : 0.56f, 0.36f, 0.72f);
             }
             bool corrupt = false;
             for (int i = 0; i < SaveSystem.Slots; i++) corrupt |= SaveSystem.Instance.SlotCorrupt(i);
@@ -188,8 +191,8 @@ namespace AlchemistsArsenal.UI
             Scene = "shop_night", Fx = Story.ShotFx.Rain, ZoomFrom = 1f, ZoomTo = 1.06f,
             Actors = new[]
             {
-                new Story.CutsceneActor { Id = "nell", At = new Vector2(0.6f, 0.111f), Scale = MenuNell },
-                Fighter("rookie", 0.7f, Story.ActorMotion.Bob), Fighter("herbalist", 0.775f), Fighter("merchant", 0.85f),
+                new Story.CutsceneActor { Id = "nell", At = new Vector2(0.53f, 0.111f), Scale = MenuPerson },
+                Fighter("rookie", 0.665f), Fighter("herbalist", 0.785f), Fighter("merchant", 0.905f),
             },
         };
 
@@ -198,24 +201,21 @@ namespace AlchemistsArsenal.UI
             Scene = "shop_dawn", ZoomFrom = 1f, ZoomTo = 1.06f,
             Actors = new[]
             {
-                new Story.CutsceneActor { Id = "nell", At = new Vector2(0.6f, 0.111f), Scale = MenuNell },
-                Fighter("rookie", 0.7f), Fighter("herbalist", 0.775f), Fighter("merchant", 0.85f),
+                new Story.CutsceneActor { Id = "nell", At = new Vector2(0.53f, 0.111f), Scale = MenuPerson },
+                Fighter("rookie", 0.665f), Fighter("herbalist", 0.785f), Fighter("merchant", 0.905f),
             },
         };
 
         /// <summary>
-        /// The title's people take about 38 % of the screen's height: Nell at this scale,
-        /// and each fighter sized so she stands <see cref="Story.StoryScript.NellOverFighter"/>
-        /// times as tall, as everywhere in the story.
+        /// The title's people take about 40 % of the screen's height, all at one scale.
         /// </summary>
-        private const float MenuNell = 0.85f;
-        private const float MenuFighter = MenuNell * 48f / (18f * Story.StoryScript.NellOverFighter);
+        private const float MenuPerson = 0.85f;
 
         /// <summary>A fighter on the title's floor, facing Nell.</summary>
         private static Story.CutsceneActor Fighter(string id, float x, Story.ActorMotion motion = Story.ActorMotion.Breathe)
         {
-            var feet = new Vector2(x, Story.StoryScript.FighterFeet(0.111f, MenuFighter));
-            return new Story.CutsceneActor { Id = "hero_" + id, At = feet, From = feet, Flip = true, Motion = motion, Scale = MenuFighter, Tint = Color.white };
+            var feet = new Vector2(x, 0.111f);
+            return new Story.CutsceneActor { Id = "hero_" + id, At = feet, From = feet, Flip = true, Motion = motion, Scale = MenuPerson, Tint = Color.white };
         }
 
         private static void Quit()
@@ -230,10 +230,11 @@ namespace AlchemistsArsenal.UI
 
     // ---------------------------------------------------------------- Settings
 
-    public class SettingsScreen : GameScreen
+    public partial class SettingsScreen : GameScreen
     {
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Alpha(UITheme.Ground, 0.94f), Rt);
             var panel = UIFactory.Panel(transform, UITheme.Surface, "Panel");
             var prt = panel.rectTransform;
@@ -250,11 +251,13 @@ namespace AlchemistsArsenal.UI
             Toggle(col.transform, "Reduce motion", () => SettingsService.ReduceMotion, v => SettingsService.ReduceMotion = v);
             Toggle(col.transform, "Screen shake", () => SettingsService.ScreenShake, v => SettingsService.ScreenShake = v);
 
-            var back = UIFactory.Button(col.transform, "BACK", () =>
-                UIManager.Instance.Show(GameLoopManager.Instance != null && GameLoopManager.Instance.Phase != GamePhase.Boot
-                    ? MapPhase() : ScreenId.MainMenu));
+            var back = UIFactory.Button(col.transform, "BACK", Leave);
             back.gameObject.AddComponent<LayoutElement>().minHeight = 48;
         }
+
+        private static void Leave() =>
+            UIManager.Instance.Show(GameLoopManager.Instance != null && GameLoopManager.Instance.Phase != GamePhase.Boot
+                ? MapPhase() : ScreenId.MainMenu);
 
         private static ScreenId MapPhase() => GameLoopManager.Instance.Phase switch
         {
@@ -271,7 +274,7 @@ namespace AlchemistsArsenal.UI
         /// </summary>
         private static void PinWidth(TextMeshProUGUI name, string label)
         {
-            float width = label switch
+            float width = Art.Look.On ? 210f : label switch
             {
                 "Master volume" => 124f, "Music" => 49f, "Sound" => 53f,
                 "Reduce motion" => 126f, "Screen shake" => 107.5f,
@@ -284,8 +287,8 @@ namespace AlchemistsArsenal.UI
         internal static void Slider(Transform parent, string label, System.Func<float> get, System.Action<float> set)
         {
             var row = UIFactory.HStack(parent, 12f);
-            row.gameObject.AddComponent<LayoutElement>().minHeight = 34;
-            var name = UIFactory.Label(row.transform, label, 18, UITheme.Parchment);
+            row.gameObject.AddComponent<LayoutElement>().minHeight = Art.Look.On ? 40 : 34;
+            var name = UIFactory.Label(row.transform, label, Art.Look.On ? 21 : 18, UITheme.Parchment);
             name.rectTransform.sizeDelta = new Vector2(240, 30);
             PinWidth(name, label);
             var s = new GameObject("Slider", typeof(RectTransform)).AddComponent<Slider>();
@@ -302,8 +305,8 @@ namespace AlchemistsArsenal.UI
         internal static void Toggle(Transform parent, string label, System.Func<bool> get, System.Action<bool> set)
         {
             var row = UIFactory.HStack(parent, 12f);
-            row.gameObject.AddComponent<LayoutElement>().minHeight = 34;
-            var name = UIFactory.Label(row.transform, label, 18, UITheme.Parchment);
+            row.gameObject.AddComponent<LayoutElement>().minHeight = Art.Look.On ? 40 : 34;
+            var name = UIFactory.Label(row.transform, label, Art.Look.On ? 21 : 18, UITheme.Parchment);
             name.rectTransform.sizeDelta = new Vector2(300, 30);
             PinWidth(name, label);
             Button btn = null;
@@ -327,7 +330,7 @@ namespace AlchemistsArsenal.UI
     /// Each card names the road, the nights slept and when it was last played. A new
     /// game over an existing save asks twice.
     /// </summary>
-    public class SlotScreen : GameScreen
+    public partial class SlotScreen : GameScreen
     {
         private static bool _newGame;
         private TextMeshProUGUI _title;
@@ -361,6 +364,7 @@ namespace AlchemistsArsenal.UI
 
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Ground, Rt);
             _title = UIFactory.Title(transform, "", UITheme.SizeTitle, UITheme.Candle);
             UIFactory.Place(_title.rectTransform, 0.06f, 0.80f, 0.94f, 0.90f);
@@ -405,7 +409,7 @@ namespace AlchemistsArsenal.UI
                 UITheme.TextHi, TextAlignmentOptions.Center, true);
             UIFactory.Place(q.rectTransform, 0.06f, 0.48f, 0.94f, 0.92f);
             var yes = UIFactory.Button(box.transform, "DELETE", ConfirmDelete);
-            UIFactory.TintButton(yes, UITheme.Danger, UITheme.Alpha(UITheme.Danger, 0.8f), UITheme.TextHi);
+            if (!Art.Look.On) UIFactory.TintButton(yes, UITheme.Danger, UITheme.Alpha(UITheme.Danger, 0.8f), UITheme.TextHi);   // the looks' own red board reads better
             UIFactory.Place(yes.image.rectTransform, 0.06f, 0.10f, 0.46f, 0.38f);
             var no = UIFactory.Button(box.transform, "CANCEL", CancelDelete, primary: false);
             UIFactory.Place(no.image.rectTransform, 0.54f, 0.10f, 0.94f, 0.38f);
@@ -452,7 +456,8 @@ namespace AlchemistsArsenal.UI
                 if (s != null)
                 {
                     SaveSlots.SlotSummary sum = SaveSlots.Describe(s, now);
-                    _body[i].text = $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.TextHi)}>{sum.Road}</color>\n{sum.Night}\n\n" +
+                    _body[i].text = Art.Look.Now == Art.Look.Kind.Crypt ? $"{sum.Road}, {sum.Night}\nLast played {sum.LastPlayed}"
+                                  : $"<color=#{ColorUtility.ToHtmlStringRGB(Art.Look.On ? UITheme.OnPaper(UITheme.TextHi) : UITheme.TextHi)}>{sum.Road}</color>\n{sum.Night}\n\n" +
                                     $"<size=85%>Last played\n{sum.LastPlayed}</size>";
                 }
                 else _body[i].text = corrupt ? "Unreadable save." : "Empty.";
@@ -465,6 +470,7 @@ namespace AlchemistsArsenal.UI
                 bool can = _newGame || s != null;
                 _go[i].interactable = can;
                 // Nothing to continue here: dark, like the title's CONTINUE.
+                if (Art.Look.On) continue;
                 if (can) UIFactory.TintButton(_go[i], UITheme.Candle, UITheme.CandleHot, UITheme.Ink900);
                 else { UIFactory.TintButton(_go[i], UITheme.SurfaceHi, UITheme.SurfaceHi, UITheme.TextLow); var c = _go[i].colors; c.disabledColor = Color.white; _go[i].colors = c; }
             }
@@ -491,10 +497,11 @@ namespace AlchemistsArsenal.UI
 
     // ----------------------------------------------------------------- Credits
 
-    public class CreditsScreen : GameScreen
+    public partial class CreditsScreen : GameScreen
     {
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Ground, Rt);
             var v = UIFactory.VStack(transform, 10f, new RectOffset(80, 80, 60, 60));
             UIFactory.Stretch((RectTransform)v.transform);
@@ -502,8 +509,8 @@ namespace AlchemistsArsenal.UI
                 TextAlignmentOptions.Top);
             var text = UIFactory.Label(v.transform,
                 "A shop-management / auto-battler hybrid.\n\n" +
-                "Pixel art, procedural sound effects and the Animalese speech synth were made\n" +
-                "for this project, with nothing from an asset store.\n\n" +
+                "Medieval 3D models rendered to sprites, procedural sound effects and the\n" +
+                "Animalese speech synth were made for this project, apart from the credited packs.\n\n" +
                 "MUSIC: generated with Google's generative AI.\n\n" +
                 "Built with Unity 6, Inno Setup installer, 2D physics, IAUS combat AI,\n" +
                 "a hierarchical boss FSM, and a decaying-quality crafting loop.",
@@ -517,7 +524,7 @@ namespace AlchemistsArsenal.UI
 
     // --------------------------------------------------------------- Day intro
 
-    public class DayIntroScreen : GameScreen
+    public partial class DayIntroScreen : GameScreen
     {
         private TextMeshProUGUI _title;
         private TextMeshProUGUI _flavour;
@@ -525,6 +532,7 @@ namespace AlchemistsArsenal.UI
 
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Ground, Rt);
             _whisper = UIFactory.Label(transform, "", UITheme.SizeBody, UITheme.TextLow, TextAlignmentOptions.Center);
             _whisper.fontStyle = FontStyles.Italic;
@@ -582,13 +590,14 @@ namespace AlchemistsArsenal.UI
 
     // ----------------------------------------------------------------- Handoff
 
-    public class HandoffScreen : GameScreen
+    public partial class HandoffScreen : GameScreen
     {
         private TextMeshProUGUI _sub;
         private RectTransform _row;
 
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Ground, Rt);
 
             var title = UIFactory.Title(transform, "Today's party", UITheme.SizeTitle, UITheme.Candle,
@@ -618,13 +627,14 @@ namespace AlchemistsArsenal.UI
             _sub.text = party.Count == 1
                 ? $"what {party[0].displayName} carries out of the shop"
                 : $"{party.Count} fighters, and the flask each of them carries";
+            ShowRoad(s);
 
             foreach (HeroRecord hero in party)
             {
                 Systems.ActiveOrder order = cm != null ? cm.CarriedBy(hero.id) : null;
-                // An order with no fighter behind it (a test) belongs to the lead.
+                // An order with no fighter behind it (a test) belongs to the lead, once finished.
                 if (order == null && hero == party[0] && cm != null && cm.Orders.Count > 0
-                    && string.IsNullOrEmpty(cm.Orders[0].heroId))
+                    && string.IsNullOrEmpty(cm.Orders[0].heroId) && cm.Orders[0].Finished)
                     order = cm.Orders[0];
                 BuildCard(hero, order, s != null ? s.ContractFor(hero.id) : null);
             }
@@ -633,36 +643,43 @@ namespace AlchemistsArsenal.UI
         private void BuildCard(HeroRecord hero, Systems.ActiveOrder order, ContractRecord job)
         {
             var card = UIKit.Surface(_row, out Transform box, UITheme.Surface, UITheme.Line, "FighterCard");
-            UIFactory.Flex(card.gameObject, 1f, 1f, minWidth: 180f);
+            UIFactory.Flex(card.gameObject, Art.Look.On ? 0f : 1f, 1f, minWidth: 180f);
             var le = card.GetComponent<UnityEngine.UI.LayoutElement>() ?? card.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
-            le.preferredWidth = 300f;
+            le.preferredWidth = Art.Look.Pick(300f, 400f, 501f, 400f);
+            void At(Transform t, int part, float x0, float y0, float x1, float y1) => PlacePart((RectTransform)t, part, x0, y0, x1, y1);
 
             var art = UIKit.Portrait(box, Art.PixelSprites.Fighter(hero.portraitId), 96f);
-            UIFactory.Place((RectTransform)art.transform.parent.parent, 0.25f, 0.54f, 0.75f, 0.96f);
+            At(art.transform.parent.parent, 0, 0.25f, 0.54f, 0.75f, 0.96f);
 
             var who = UIFactory.Title(box, hero.displayName, UITheme.SizeHeading, UITheme.TextHi, TextAlignmentOptions.Center);
-            UIFactory.Place(who.rectTransform, 0.04f, 0.44f, 0.96f, 0.54f);
+            At(who.transform, 1, 0.04f, 0.44f, 0.96f, 0.54f);
 
-            var flask = UIFactory.Icon(box, Art.PixelSprites.Flask(order != null ? order.element : ElementType.Poison), 40f);
-            UIFactory.Place(flask.rectTransform, 0.06f, 0.20f, 0.24f, 0.42f);
+            if (order != null && order.Finished)
+            {
+                var flask = UIFactory.Icon(box, Art.PixelSprites.Flask(order.element, hero.portraitId), 40f);
+                At(flask.transform, 2, 0.06f, 0.20f, 0.24f, 0.42f);
+            }
 
             var what = UIFactory.Label(box, "", UITheme.SizeSmall, UITheme.TextHi, TextAlignmentOptions.Left, true);
-            UIFactory.Place(what.rectTransform, 0.27f, 0.20f, 0.96f, 0.42f);
+            At(what.transform, 3, 0.27f, 0.20f, 0.96f, 0.42f);
 
             var terms = UIFactory.Label(box, "", UITheme.SizeTiny, UITheme.TextLow, TextAlignmentOptions.Left);
-            UIFactory.Place(terms.rectTransform, 0.06f, 0.02f, 0.96f, 0.19f);
+            At(terms.transform, 4, 0.06f, 0.02f, 0.96f, 0.19f);
 
             if (order == null)
             {
                 what.text = "Raw Sludge\n<color=#d64550>NOTHING FINISHED</color>";
-                terms.text = "Never ordered today, so it goes out with the dregs.";
+                terms.text = job != null && job.accepted
+                    ? "Not finished, so it goes out with Raw Sludge."
+                    : "Never ordered today, so it goes out with the dregs.";
                 return;
             }
 
+            if (Art.Look.On) LookParts.Grow(box, 1.3f);
             var grade = order.GetGrade();
             what.text = $"{order.potionName}\n<color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(grade))}>" +
                         $"{grade.ToString()}</color>  <size=85%>{order.qualityScore} / 100" +
-                        (order.deliveredTo == hero.id ? ", handed over" : order.Finished ? "" : ", unfinished, not handed over") + "</size>";
+                        (order.deliveredTo == hero.id ? ", handed over" : "") + "</size>";
             terms.text = job != null && job.accepted
                 ? job.Meets(grade)
                     ? $"Wanted {job.RequiredGrade.ToString()} or better. This clears it."
@@ -673,13 +690,14 @@ namespace AlchemistsArsenal.UI
 
     // ---------------------------------------------------------------- Biome map
 
-    public class BiomeMapScreen : GameScreen
+    public partial class BiomeMapScreen : GameScreen
     {
         private RectTransform _dynamic;
         private TMPro.TextMeshProUGUI _sub;
 
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Ground, Rt);
 
             var road = UIFactory.Title(transform, "The forest road", UITheme.SizeTitle);
@@ -700,22 +718,27 @@ namespace AlchemistsArsenal.UI
                     ? $"where {(party.Count == 1 ? party[0].displayName : "Rookie")} walks tomorrow"
                     : $"where the party of {party.Count} walks tomorrow");
 
-            var card = UIKit.Card(_dynamic, "The five roads", out Transform list, spacing: 8f);
-            UIFactory.Place(card.rectTransform, 0.05f, 0.2f, 0.62f, 0.82f);
+            Transform hint, nextBox;
+            if (Art.Look.On) LookMap(s, out hint, out nextBox);
+            else
+            {
+                var card = UIKit.Card(_dynamic, "The five roads", out Transform list, spacing: 8f);
+                UIFactory.Place(card.rectTransform, 0.05f, 0.2f, 0.62f, 0.82f);
 
-            for (int i = 0; i < BiomeLibrary.Count; i++) BuildRoadRow(list, s, i);
+                for (int i = 0; i < BiomeLibrary.Count; i++) BuildRoadRow(list, s, i);
 
-            // Sized for three lines of SizeSmall under the card heading.
-            var hintCard = UIKit.Card(_dynamic, "How the road works", out Transform hint, spacing: 6f);
-            UIFactory.Place(hintCard.rectTransform, 0.05f, 0.03f, 0.62f, 0.18f);
+                // Sized for three lines of SizeSmall under the card heading.
+                var hintCard = UIKit.Card(_dynamic, "How the road works", out hint, spacing: 6f);
+                UIFactory.Place(hintCard.rectTransform, 0.05f, 0.03f, 0.62f, 0.18f);
+                var next = UIKit.Card(_dynamic, "Tomorrow", out nextBox, spacing: 6f);
+                UIFactory.Place(next.rectTransform, 0.66f, 0.2f, 0.95f, 0.62f);
+            }
             UIFactory.Label(hint,
                 "Clearing a biome already moved you forward, so sleeping just passes the night.\n" +
                 "Replaying a cleared road pays half the fee (loot still counts), so you can never get stuck.\n" +
                 $"Stars: {string.Join(",  ", ExpeditionReport.StarRules)}. One star opens the next road.",
                 UITheme.SizeSmall, UITheme.TextMid);
 
-            var next = UIKit.Card(_dynamic, "Tomorrow", out Transform nextBox, spacing: 6f);
-            UIFactory.Place(next.rectTransform, 0.66f, 0.2f, 0.95f, 0.62f);
             int target = s.TargetBiomeIndex;
             var themeBadge = UIFactory.ElementBadge(nextBox, BiomeLibrary.Theme(target), 40f);
             UIFactory.FixedHeight(themeBadge.gameObject, 40f);
@@ -746,7 +769,9 @@ namespace AlchemistsArsenal.UI
                 line = $"Still missing: {string.Join(" and ", missing)}. Now: {going}.";
             }
             UIFactory.Label(nextBox, line, UITheme.SizeSmall, ready ? UITheme.Ok : UITheme.Danger);
+            if (Art.Look.On) { LookParts.Grow(nextBox, 1.3f); LookParts.Grow(hint, 1.15f); }
 
+            if (Art.Look.On) return;   // its Sleep and Back stand with the map
             var sleep = UIFactory.Button(_dynamic, "SLEEP", () => GameLoopManager.Instance.Sleep(-1));
             UIFactory.Place(sleep.image.rectTransform, 0.80f, 0.06f, 0.95f, 0.15f);
             // Back to the Evening without sleeping: nothing spent, the day unchanged.

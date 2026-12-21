@@ -10,7 +10,7 @@ namespace AlchemistsArsenal.UI
     /// <summary>
     /// A 16:9 picture that plays one <see cref="Shot"/>: the scene's backdrop, the
     /// people in it at the scene's own pixel scale, a slow push-in and pan, actors
-    /// walking in and moving (breathing, trembling, floating, fading), and the
+    /// walking in (in step, facing where they go) and moving (breathing, trembling, floating, fading), and the
     /// shot's effect (rain on the window, motes, a flash, the cure poured out).
     ///
     /// UI-only and on unscaled time, so it plays the same paused or at 2x, and
@@ -28,6 +28,7 @@ namespace AlchemistsArsenal.UI
     {
         private RectTransform _frame, _content, _actorLayer, _fxLayer;
         private Image _backdrop, _flash, _fade;
+        private HearthView _hearth;
         private readonly List<ActorView> _actors = new List<ActorView>();
         private readonly List<Particle> _particles = new List<Particle>();
         private Shot _shot;
@@ -35,7 +36,8 @@ namespace AlchemistsArsenal.UI
         private System.Random _rng = new System.Random(11);
 
         /// <summary>Seconds after a shot starts before everyone is in place.</summary>
-        public const float SettleSeconds = 0.9f;
+        public const float SettleSeconds = 1.4f;
+        private const float WalkSpeed = 60f;   // art pixels a second, at full size
 
         /// <summary>Headless harness: start every shot already settled (its clock is wall time there).</summary>
         public static bool SkipIntro;
@@ -45,7 +47,9 @@ namespace AlchemistsArsenal.UI
         {
             public CutsceneActor Data;
             public RectTransform Rt;
-            public Image Img;
+            public Image Img, Shadow;
+            public Sprite Still;
+            public bool Walks;
         }
 
         private struct Particle
@@ -107,7 +111,14 @@ namespace AlchemistsArsenal.UI
             _rng = new System.Random(seed);
 
             _backdrop.sprite = StoryArt.ScenePicture(shot.Scene);
-            foreach (var a in _actors) if (a.Rt != null) Destroy(a.Rt.gameObject);
+            if (_hearth != null) Destroy(_hearth.gameObject);
+            _hearth = HearthView.Light(_backdrop.transform, "st_" + shot.Scene);
+            if (_hearth != null) _hearth.Cursed = shot.Fx == ShotFx.Pour;
+            foreach (var a in _actors)
+            {
+                if (a.Rt != null) Destroy(a.Rt.gameObject);
+                if (a.Shadow != null) Destroy(a.Shadow.gameObject);
+            }
             _actors.Clear();
             foreach (var p in _particles) if (p.Img != null) Destroy(p.Img.gameObject);
             _particles.Clear();
@@ -116,11 +127,19 @@ namespace AlchemistsArsenal.UI
             {
                 Sprite sprite = StoryArt.ActorPicture(data.Id);
                 if (sprite == null) continue;
+                // A person stands on something: their shadow lies under their soles.
+                bool person = StoryArt.Person(data.Id) == sprite;
+                Image shadow = person ? Img(_actorLayer, "Shadow") : null;
+                if (shadow != null) { shadow.sprite = BossArt.Shadow(); shadow.rectTransform.pivot = new Vector2(0.5f, 0.5f); }
                 var img = Img(_actorLayer, data.Id);
                 img.sprite = sprite;
                 var rt = img.rectTransform;
                 rt.pivot = new Vector2(sprite.pivot.x / sprite.rect.width, sprite.pivot.y / sprite.rect.height);
-                _actors.Add(new ActorView { Data = data, Rt = rt, Img = img });
+                _actors.Add(new ActorView
+                {
+                    Data = data, Rt = rt, Img = img, Shadow = shadow, Still = sprite,
+                    Walks = person && data.Enters && StoryArt.Walking(data.Id, 0f) != null,
+                });
             }
 
             SpawnFx(shot.Fx);
@@ -155,6 +174,9 @@ namespace AlchemistsArsenal.UI
             float k = still ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_t / 7f));
             float zoom = still ? 1f : Mathf.Lerp(_shot.ZoomFrom, _shot.ZoomTo, k);
             Vector2 pan = still ? Vector2.zero : Vector2.Lerp(_shot.PanFrom, _shot.PanTo, k);
+            // Never past the picture's edge: a zoom of z leaves (z - 1) / 2 to move in.
+            float room = (zoom - 1f) / 2f;
+            pan = new Vector2(Mathf.Clamp(pan.x, -room, room), Mathf.Clamp(pan.y, -room, room));
             Vector2 shake = Vector2.zero;
             if (!still && _shot.Fx == ShotFx.Shake && _t < 0.6f)
                 shake = new Vector2(Mathf.Sin(_t * 71f), Mathf.Cos(_t * 53f)) * px * 2f * (1f - _t / 0.6f);
@@ -179,10 +201,18 @@ namespace AlchemistsArsenal.UI
         private void PlaceActor(ActorView a, float w, float h, float px, bool still)
         {
             CutsceneActor d = a.Data;
-            Sprite s = a.Img.sprite;
+            Sprite s = a.Still;
             float t = Mathf.Max(0f, _t - d.Delay);
-            float enter = d.Enters && !still ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / SettleSeconds)) : 1f;
+            float way = Mathf.Abs(d.At.x - d.From.x) * StoryArt.W;   // art pixels to walk
+            float seconds = Mathf.Clamp(way / (WalkSpeed * d.Scale), 0.4f, SettleSeconds);
+            float enter = d.Enters && !still ? Mathf.Clamp01(t / seconds) : 1f;
             Vector2 at = d.Enters ? Vector2.Lerp(d.From, d.At, enter) : d.At;
+
+            // While they walk they face where they are going, and their feet cover the ground they cross.
+            bool walking = a.Walks && enter < 1f;
+            bool flip = walking ? d.At.x < d.From.x : d.Flip;
+            if (walking) s = StoryArt.Walking(d.Id, way * enter / (StoryArt.Stride * d.Scale));
+            a.Img.sprite = s;
 
             // Size and place in picture space (art pixels over the picture's size).
             Vector2 art = s.rect.size / s.pixelsPerUnit * StoryArt.PPU;   // a finer drawing is not a bigger one
@@ -191,7 +221,7 @@ namespace AlchemistsArsenal.UI
             float rot = d.Rotation, sx = 1f, sy = 1f, alpha = Mathf.Clamp01(t / 0.3f);
             if (!still)
             {
-                switch (d.Motion)
+                if (!walking) switch (d.Motion)
                 {
                     case ActorMotion.Breathe: sy = 1f + 0.012f * Mathf.Sin(_t * 2.2f); break;
                     case ActorMotion.Bob: offset.y = Mathf.Abs(Mathf.Sin(_t * 5f)) * 1.5f; break;
@@ -213,11 +243,17 @@ namespace AlchemistsArsenal.UI
             a.Rt.anchorMin = min;
             a.Rt.anchorMax = min + size01;
             a.Rt.offsetMin = a.Rt.offsetMax = Vector2.zero;
-            a.Rt.localRotation = Quaternion.Euler(0f, 0f, d.Flip ? -rot : rot);
-            a.Rt.localScale = new Vector3(d.Flip ? -sx : sx, sy, 1f);
+            a.Rt.localRotation = Quaternion.Euler(0f, 0f, flip ? -rot : rot);
+            a.Rt.localScale = new Vector3(flip ? -sx : sx, sy, 1f);
             Color c = d.Tint;
             c.a *= alpha;
             a.Img.color = c;
+            if (a.Shadow == null) return;
+            Vector2 half = new Vector2(13f * d.Scale / StoryArt.W, 2.2f * d.Scale / StoryArt.H);
+            a.Shadow.rectTransform.anchorMin = at - half;
+            a.Shadow.rectTransform.anchorMax = at + half;
+            a.Shadow.rectTransform.offsetMin = a.Shadow.rectTransform.offsetMax = Vector2.zero;
+            a.Shadow.color = new Color(1f, 1f, 1f, alpha);
         }
 
         // ------------------------------------------------------------------ fx
@@ -234,22 +270,28 @@ namespace AlchemistsArsenal.UI
             for (int i = 0; i < n; i++) _particles.Add(NewParticle(fx, i, spawnAnywhere: true));
         }
 
+        /// <summary>Where the shop window's glass is in the picture, as fractions of it.</summary>
+        private static readonly Rect Pane = Look.Pick(Rect.MinMaxRect(0.72f, 0.56f, 0.9f, 0.83f), Rect.MinMaxRect(0.72f, 0.42f, 0.875f, 0.74f),
+            Rect.MinMaxRect(0.716f, 0.37f, 0.86f, 0.83f), Rect.MinMaxRect(0.72f, 0.56f, 0.9f, 0.83f));
+
+        private const float PourMouth = 0.345f;
+
         private Particle NewParticle(ShotFx fx, int i, bool spawnAnywhere)
         {
             var img = Img(_fxLayer, "p");
-            img.sprite = PixelArt.White;
+            img.sprite = fx == ShotFx.Rain ? PixelArt.White : fx == ShotFx.Pour ? BossArt.Disc() : Vfx.HearthFire.Soft();
             var p = new Particle { Img = img, Blink = R(0f, 6.28f) };
             switch (fx)
             {
                 case ShotFx.Rain:
-                    // On the window glass only (the panes are x 137..175, y 17..49 of 192x108).
-                    p.Pos = new Vector2(R(0.72f, 0.9f), spawnAnywhere ? R(0.56f, 0.83f) : 0.83f);
+                    // On the window glass only (see Pane).
+                    p.Pos = new Vector2(R(Pane.xMin, Pane.xMax), spawnAnywhere ? R(Pane.yMin, Pane.yMax) : Pane.yMax);
                     p.Vel = new Vector2(-0.01f, -0.35f);
                     p.Life = 99f;
                     img.color = new Color(0.62f, 0.72f, 0.9f, 0.55f);
                     break;
                 case ShotFx.Embers:
-                    p.Pos = new Vector2(R(0.2f, 0.32f), spawnAnywhere ? R(0.12f, 0.5f) : 0.12f);
+                    p.Pos = new Vector2(R(0.05f, 0.95f), spawnAnywhere ? R(0.02f, 0.6f) : 0.02f);
                     p.Vel = new Vector2(R(-0.01f, 0.01f), R(0.04f, 0.08f));
                     p.Life = R(2f, 4f);
                     img.color = new Color(1f, 0.6f, 0.25f, 0.9f);
@@ -262,8 +304,8 @@ namespace AlchemistsArsenal.UI
                     break;
                 case ShotFx.Pour:
                     // From the tipped flask's mouth down into the fire.
-                    p.Pos = new Vector2(R(0.236f, 0.25f), spawnAnywhere ? R(0.13f, 0.24f) : 0.24f);
-                    p.Vel = new Vector2(R(-0.005f, 0.005f), -0.16f);
+                    p.Pos = new Vector2(R(0.305f, 0.311f), spawnAnywhere ? R(0.15f, PourMouth) : PourMouth);
+                    p.Vel = new Vector2(R(-0.012f, -0.006f), -0.4f);
                     p.Life = 99f;
                     img.color = new Color(0.86f, 0.4f, 0.8f, 0.95f);
                     break;
@@ -291,16 +333,16 @@ namespace AlchemistsArsenal.UI
                     p.Age += dt;
                 }
                 bool gone = p.Age > p.Life || p.Pos.y < 0f || p.Pos.y > 1f
-                            || (fx == ShotFx.Rain && p.Pos.y < 0.56f) || (fx == ShotFx.Pour && p.Pos.y < 0.12f);
+                            || (fx == ShotFx.Rain && p.Pos.y < Pane.yMin) || (fx == ShotFx.Pour && p.Pos.y < 0.15f);
                 if (gone && !still)
                 {
                     Destroy(p.Img.gameObject);
                     p = NewParticle(fx, i, spawnAnywhere: false);
                 }
 
-                float size = fx == ShotFx.Rain ? 1f : fx == ShotFx.Fireflies ? 1.5f : 1f;
+                float size = fx == ShotFx.Pour ? 1.5f : fx == ShotFx.Fireflies ? 3f : 2.2f;   // the soft ones are mostly halo
                 var rt = p.Img.rectTransform;
-                rt.sizeDelta = fx == ShotFx.Rain ? new Vector2(px, px * 3f) : new Vector2(px * size, px * size);
+                rt.sizeDelta = fx == ShotFx.Rain ? new Vector2(px * 0.35f, px * 4f) : new Vector2(px * size, px * size);
                 rt.anchorMin = rt.anchorMax = p.Pos;
                 rt.anchoredPosition = Vector2.zero;
                 Color c = p.Img.color;

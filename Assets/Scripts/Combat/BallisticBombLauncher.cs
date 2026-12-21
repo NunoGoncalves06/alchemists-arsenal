@@ -42,6 +42,9 @@ namespace AlchemistsArsenal.Combat
         }
 
         /// <summary>Wire the launcher in code (bootstrap).</summary>
+        /// <summary>Whose flask is drawn in the air.</summary>
+        public string FighterId { get; set; } = "rookie";
+
         public void Configure(UtilityAI_CombatController controller, ElementalMatrix matrix, LayerMask mask = default)
         {
             this.controller = controller;
@@ -84,7 +87,7 @@ namespace AlchemistsArsenal.Combat
             // it. Every throw used to be the same pale yellow disc.
             var art = new GameObject("Art");
             art.transform.SetParent(go.transform, false);
-            Core.PixelArt.AddSprite(art, PixelSprites.Flask(element), 260, 0.5f);
+            Core.PixelArt.AddSprite(art, PixelSprites.Flask(element, FighterId), 260, 0.5f);
 
             Color c = Core.PixelArt.Element(element);
             var trail = go.AddComponent<TrailRenderer>();

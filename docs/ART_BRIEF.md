@@ -1,6 +1,7 @@
 # Art brief — Alchemist's Arsenal
 
-> For 1.0.0. The manifest below is the first redraw list; the shop, guardians, backdrops and
+> History, from before 2.0.0. The art now comes from CC0 packs: see `redesign/credits.md` and
+> `redesign/inventory.md`. The manifest below is the first redraw list; the shop, guardians, backdrops and
 > story scenes are now drawn as "Procedural art" at the end of this file says.
 
 Two things live here:

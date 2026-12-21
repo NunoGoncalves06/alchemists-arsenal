@@ -3,10 +3,8 @@ using UnityEngine;
 namespace AlchemistsArsenal.Combat
 {
     /// <summary>
-    /// Bakes simple, readable placeholder sprites at runtime (a tinted disc / diamond
-    /// / star per role) so the expedition has something visible before the art team's
-    /// pixel art lands. NOT final art — every sprite here is meant to be replaced by a
-    /// hand-drawn <c>Sprite</c> asset on the corresponding prefab.
+    /// Bakes plain, readable shapes at runtime (a tinted disc / diamond / star) for the
+    /// expedition's ground and markers. Plain on purpose: the fighters and flasks use the drawn sprites.
     /// </summary>
     public static class PlaceholderArt
     {

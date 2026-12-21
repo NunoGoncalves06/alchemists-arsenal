@@ -22,8 +22,64 @@ namespace AlchemistsArsenal.DebugTools
             TestHeroStats();
             TestRecipes();
             TestSpeedBonus();
+            TestLogs();
+            TestHabits();
             Done = true;
             Debug.Log($"<color=cyan><b>=== DONE — {_pass} pass, {_fail} fail ===</b></color>");
+        }
+
+        /// <summary>What the party page says of each kind of fighter: three traits each, and no two kinds alike.</summary>
+        private void TestHabits()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            bool full = true;
+            foreach (HeroArchetype a in HeroPerks.Archetypes)
+            {
+                var h = HeroPerks.Habits(a.Id);
+                full &= h.Length == 3;
+                foreach (var (trait, habit) in h) { full &= trait != "" && habit != ""; seen.Add(habit); }
+                Check(h[1].Habit.Contains($"{Mathf.RoundToInt(a.RetreatHealthFraction * 100f)}%"), $"habits: {a.Id} says when it falls back, as the fight has it ({h[1].Habit})");
+            }
+            Check(full && seen.Count == HeroPerks.Archetypes.Length * 3, $"habits: every kind of fighter reads differently ({seen.Count} lines)");
+        }
+
+        /// <summary>The firewood: enough each morning for the day's flasks, kept, bought, never below nothing.</summary>
+        private void TestLogs()
+        {
+            foreach (int flasks in new[] { 1, 2, 3 })
+                foreach (bool drying in new[] { false, true })
+                {
+                    var s = new RunState { logs = 0, day = 4 };
+                    LogStock.Morning(s, flasks, drying);
+                    int need = flasks * (LogStock.PerBrew + (drying ? LogStock.PerDrying : 0));
+                    Check(s.logs > need, $"logs: from an empty pile, {flasks} flask(s){(drying ? " with drying" : "")} need {need}, {s.logs} came");
+                }
+            var run = new RunState { logs = 3, day = 2 };
+            LogStock.Morning(run, 1, true);
+            int after = run.logs;
+            LogStock.Morning(run, 1, true);
+            Check(run.logs == after && after == 3 + LogStock.Delivery(1, true), $"logs: one delivery a day, on top of what was left ({after})");
+            run.logs = 1;   // a morning half worked, then left for the menu and continued
+            LogStock.Morning(run, 1, true);
+            Check(run.logs == after, $"logs: a morning started again has its logs back ({run.logs})");
+            run.logs = LogStock.Max - 1; run.day = 3;
+            LogStock.Morning(run, 3, true);
+            Check(run.logs == LogStock.Max, "logs: a delivery never goes over a full pile");
+            Check(!LogStock.CanBuy(run), "logs: a full pile sells no more");
+            run.logs = 1;
+            Check(LogStock.Take(run) && !LogStock.Take(run) && run.logs == 0, "logs: the last one goes, and then there is none");
+            run.gold = LogStock.BundleCost;
+            Check(LogStock.Buy(run) && run.gold == 0 && run.logs == LogStock.Bundle && !LogStock.Buy(run), "logs: a bundle costs its gold and no more can be had without it");
+            run = new RunState { logs = 5, logsAtDawn = 10, gold = 30, day = 2 };
+            Check(LogStock.Room(run) == 3 && LogStock.CanBuy(run, 2) && !LogStock.CanBuy(run, 3), "logs: three bundles would fit, 30 g pays for two");
+            Check(!LogStock.Buy(run, 3) && run.logs == 5 && run.gold == 30, "logs: what cannot be paid for changes nothing");
+            Check(LogStock.Buy(run, 2) && run.logs == 17 && run.gold == 6 && run.logsAtDawn == 22, "logs: two bundles at once, paid for once, and kept if the morning starts again");
+            run.gold = 999;
+            Check(!LogStock.CanBuy(run, 2) && LogStock.CanBuy(run), "logs: only whole bundles that still fit are sold");
+            Check(!LogStock.CanBuy(run, 0) && !LogStock.CanBuy(run, -1) && !LogStock.CanBuy(null), "logs: no bundles, or no shop, is no sale");
+            Check(JsonUtility.FromJson<RunState>("{\"day\":5,\"gold\":10}").logs == LogStock.Max, "logs: a save from before there were any opens with a full pile");
+            Check(System.Array.IndexOf(System.Linq.Enumerable.ToArray(UI.TutorialScript.BasicLessonIds), "logs") < 0, "logs: a player who finished the old lessons is still shown where logs are sold");
+            Check(RunState.NewGame(0).logs == LogStock.Start, "logs: a new shop starts with a few");
         }
 
         private void Check(bool ok, string what)

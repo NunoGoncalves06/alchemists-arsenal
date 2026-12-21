@@ -72,7 +72,10 @@ namespace AlchemistsArsenal.UI.Stations
         {
             // --- the fighter at the counter ------------------------------------
             var buyerCard = UIKit.Card(root, "At the counter", out Transform buyer);
-            UIFactory.Place(buyerCard.rectTransform, 0f, 0.44f, 0.34f, 1f);
+            // The crypt's deck takes the foot of the screen, so there this card stands taller, up the left edge.
+            bool crypt = Look.Now == Look.Kind.Crypt;
+            if (crypt) UIFactory.Place(buyerCard.rectTransform, 0f, 0.5f, 0.29f, 1.17f);
+            else UIFactory.Place(buyerCard.rectTransform, 0f, 0.44f, 0.34f, 1f);
             _buyerBox = buyer;
 
             _portrait = UIKit.Portrait(buyer, PixelSprites.Buyer("rookie"), 120f);
@@ -94,17 +97,17 @@ namespace AlchemistsArsenal.UI.Stations
 
             // --- today's road ------------------------------------------------
             var roadCard = UIKit.Card(root, "Today's road", out Transform road, ground: UITheme.Slate);
-            UIFactory.Place(roadCard.rectTransform, 0.36f, 0.44f, 1f, 1f);
+            UIFactory.Place(roadCard.rectTransform, crypt ? 0.305f : 0.36f, crypt ? 0.5f : 0.44f, 1f, 1f);
             _roadBox = road;
 
             // --- the board ---------------------------------------------------
             var boardCard = UIKit.Card(root, "Jobs on the board", out Transform board, ground: UITheme.Wood);
-            UIFactory.Place(boardCard.rectTransform, 0f, 0f, 0.75f, 0.41f, 0f);
+            UIFactory.Place(boardCard.rectTransform, 0f, 0f, 0.75f, crypt ? 0.5f : 0.41f, 0f);
             boardCard.rectTransform.offsetMax = new Vector2(0f, -14f);
 
             // --- the order book: a job tag dragged onto it is taken -------------
             var cover = UIFactory.Panel(root, UITheme.WoodDark, "OrderBook");
-            UIFactory.Place(cover.rectTransform, 0.765f, 0f, 1f, 0.41f, 0f);
+            UIFactory.Place(cover.rectTransform, 0.765f, 0f, 1f, crypt ? 0.5f : 0.41f, 0f);
             cover.rectTransform.offsetMax = new Vector2(0f, -14f);
             _bookPage = UIFactory.Panel(cover.transform, UITheme.Parchment, "Page");
             UIFactory.Stretch(_bookPage.rectTransform, 8f);
@@ -276,7 +279,7 @@ namespace AlchemistsArsenal.UI.Stations
             if (_fighter == null)
             {
                 string done = State != null && State.contracts != null && State.contracts.Count > 0
-                    ? "Every fighter going out today has ordered. Their grain goes to the Malting bench first."
+                    ? "Every fighter going out today has ordered. Their seeds go to the Steep bench first."
                     : "Nobody is going out today.";
                 var label = UIFactory.Label(_offerRow, done, UITheme.SizeBody, UITheme.TextMid, TextAlignmentOptions.Center);
                 UIFactory.Flex(label.gameObject, 1f, 1f);
@@ -311,6 +314,7 @@ namespace AlchemistsArsenal.UI.Stations
             band.rectTransform.sizeDelta = new Vector2(0f, 6f);
             band.rectTransform.anchoredPosition = new Vector2(0f, -3f);
             var nail = UIFactory.Panel(paper.transform, UITheme.Ink700, "Hole");
+            nail.enabled = !Look.On;
             nail.rectTransform.anchorMin = nail.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             nail.rectTransform.sizeDelta = new Vector2(8f, 8f);
             nail.rectTransform.anchoredPosition = new Vector2(0f, -14f);

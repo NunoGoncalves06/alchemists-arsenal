@@ -3,10 +3,14 @@ using AlchemistsArsenal.Combat;
 namespace AlchemistsArsenal.Data
 {
     /// <summary>
-    /// How a hero fights. Three archetypes that differ only in <i>where they
-    /// stand</i> and <i>what their AI weights</i> — no HP, no damage, no ammo.
+    /// How a hero fights. Three archetypes that differ in <i>where they stand</i>,
+    /// <i>how they move and throw</i> and <i>what their AI weights</i>. No HP or ammo
+    /// difference, and damage over time is level: a slower thrower's flasks hit harder.
     /// Mirrors <see cref="UpgradeCatalog"/>'s plain-static-data style.
     /// </summary>
+    /// <summary>Whose flask a fighter wants first, among the targets in reach.</summary>
+    public enum TargetFocus { Any, Nearest, Strongest, Threat }
+
     public readonly struct HeroArchetype
     {
         public readonly string Id;
@@ -29,12 +33,30 @@ namespace AlchemistsArsenal.Data
         public readonly float DistanceWeight;
         public readonly float SelfHealthWeight;
 
+        // Habits in the fight, so each kind reads differently on the field.
+        public readonly float MoveSpeedScale;        // pace against the base walk
+        public readonly float ThrowCooldownScale;    // time between flasks; each flask's damage scales with it, so damage over time stays level
+        public readonly float WindUpSeconds;         // kneels and aims this long before the flask leaves
+        public readonly float HitHopSeconds;         // hops back this long when struck
+        public readonly float RepositionSeconds;     // moves to a new spot this long after each throw
+        public readonly bool GuardsWeakest;          // stands between the most hurt ally and what threatens them
+        public readonly float Draw;                  // how much monsters prefer this fighter over a nearer one (1 = not at all)
+        public readonly TargetFocus Focus;           // whose flask it wants first (a soft lean, never a veto)
+        public readonly float DecisionScale;         // time between looks at the field, against the base interval
+        public readonly int ReserveFlasks;           // flasks kept back for an ally in trouble
+
         public HeroArchetype(string id, string displayName, string blurb,
             float idealRange, float minSafeRange, float maxRange, float throwTolerance,
             float orbitWeight, float retreatHealthFraction,
             float elementalWeight, float distanceWeight, float selfHealthWeight,
-            float allySpacing, float orbitFlipSeconds)
+            float allySpacing, float orbitFlipSeconds,
+            float moveSpeedScale = 1f, float throwCooldownScale = 1f, float windUpSeconds = 0f,
+            float hitHopSeconds = 0f, float repositionSeconds = 0f, bool guardsWeakest = false, float draw = 1f,
+            TargetFocus focus = TargetFocus.Any, float decisionScale = 1f, int reserveFlasks = 0)
         {
+            Focus = focus; DecisionScale = decisionScale; ReserveFlasks = reserveFlasks;
+            MoveSpeedScale = moveSpeedScale; ThrowCooldownScale = throwCooldownScale; WindUpSeconds = windUpSeconds;
+            HitHopSeconds = hitHopSeconds; RepositionSeconds = repositionSeconds; GuardsWeakest = guardsWeakest; Draw = draw;
             AllySpacing = allySpacing; OrbitFlipSeconds = orbitFlipSeconds;
             Id = id; DisplayName = displayName; Blurb = blurb;
             IdealRange = idealRange; MinSafeRange = minSafeRange; MaxRange = maxRange;
@@ -90,29 +112,36 @@ namespace AlchemistsArsenal.Data
             // Closes the gap. A short flight time means less lead error against a
             // moving target, so more throws land — paid for in contact damage.
             new HeroArchetype("skirmisher", "Skirmisher",
-                "Fights close. Lands more flasks, takes more hits.",
+                "Darts in, hops back when hit.",
                 idealRange: 4.5f, minSafeRange: 2.5f, maxRange: 11f, throwTolerance: 2.0f,
                 orbitWeight: 1.15f, retreatHealthFraction: 0.30f,
                 elementalWeight: 1.0f, distanceWeight: 1.0f, selfHealthWeight: 0.5f,
-                allySpacing: 2.2f, orbitFlipSeconds: 3.5f),
+                allySpacing: 2.2f, orbitFlipSeconds: 3.5f,
+                moveSpeedScale: 1.2f, hitHopSeconds: 0.55f,
+                // Quick to look again: it reacts to whatever comes closest.
+                focus: TargetFocus.Nearest, decisionScale: 0.7f),
 
             // Hangs back and waits for the matchup. Safer, but the decision
             // engine's hard max-range gate means it genuinely idles at the edges.
             new HeroArchetype("marksman", "Marksman",
-                "Keeps their distance and waits for the right target.",
+                "Stays far back and kneels to aim.",
                 idealRange: 8.5f, minSafeRange: 2.5f, maxRange: 11f, throwTolerance: 3.0f,
                 orbitWeight: 0.55f, retreatHealthFraction: 0.45f,
                 elementalWeight: 1.6f, distanceWeight: 1.3f, selfHealthWeight: 0.5f,
-                allySpacing: 3.5f, orbitFlipSeconds: 5.5f),
+                allySpacing: 3.5f, orbitFlipSeconds: 5.5f,
+                windUpSeconds: 0.45f, repositionSeconds: 1.1f,
+                focus: TargetFocus.Strongest, decisionScale: 1.4f),
 
             // Keeps throwing while hurt. That low retreat threshold is the whole
             // perk — it is tankiness bought with a real risk of going down.
             new HeroArchetype("bulwark", "Bulwark",
-                "Holds the line. Keeps throwing long after others run.",
+                "Shields the weakest ally.",
                 idealRange: 6.0f, minSafeRange: 2.5f, maxRange: 11f, throwTolerance: 2.5f,
                 orbitWeight: 0.85f, retreatHealthFraction: 0.22f,
                 elementalWeight: 1.2f, distanceWeight: 1.0f, selfHealthWeight: 0.2f,
-                allySpacing: 2.8f, orbitFlipSeconds: 4.5f),
+                allySpacing: 2.8f, orbitFlipSeconds: 4.5f,
+                moveSpeedScale: 0.85f, throwCooldownScale: 1.15f, guardsWeakest: true, draw: 1.25f,
+                focus: TargetFocus.Threat, reserveFlasks: 1),
         };
 
         public static bool ArchetypeExists(string id)
@@ -145,6 +174,43 @@ namespace AlchemistsArsenal.Data
 
         public static string WardBlurb(ElementType affinity) =>
             $"-{UnityEngine.Mathf.RoundToInt((1f - WardMultiplier) * 100f)}% damage taken from {affinity}";
+
+        /// <summary>
+        /// How a fighter of this kind behaves, in words, read off the same numbers the fight gives
+        /// them (<see cref="Archetypes"/>): what you are paying for besides the element.
+        /// </summary>
+        public static (string Trait, string Habit)[] Habits(string archetypeId)
+        {
+            HeroArchetype a = Archetype(archetypeId);
+            return new[]
+            {
+                ("Distance", $"{Reach(a)}, {a.IdealRange:0.#} paces off"),
+                ("Nerve", $"falls back below {UnityEngine.Mathf.RoundToInt(a.RetreatHealthFraction * 100f)}% health"),
+                ("Judgement", (a.ElementalWeight >= 1.5f ? "waits for the target the flask suits"
+                    : a.ElementalWeight > 1f ? "leans to the target the flask suits"
+                    : "throws at whatever is in reach")
+                    + (a.Focus == TargetFocus.Nearest ? ", the nearest first"
+                    : a.Focus == TargetFocus.Strongest ? ", the biggest first"
+                    : a.Focus == TargetFocus.Threat ? ", whatever threatens an ally" : "")),
+            };
+        }
+
+        /// <summary>Where this kind of fighter stands, in words.</summary>
+        public static string Reach(HeroArchetype a) =>
+            a.IdealRange < 5f ? "gets in close" : a.IdealRange > 8f ? "stays well back" : "keeps to the middle";
+
+        /// <summary>
+        /// The habit that costs this kind of fighter most, for the muster scroll: read off the
+        /// same numbers as <see cref="Habits"/>, so it is the habit, named as a weakness.
+        /// </summary>
+        public static (string Name, string Line) Weakness(string archetypeId)
+        {
+            HeroArchetype a = Archetype(archetypeId);
+            if (a.RetreatHealthFraction < 0.3f) return ("Stays too long", "fights on until nearly down");
+            if (a.ElementalWeight >= 1.5f) return ("Holds the throw", "waits for the target the flask suits");
+            if (a.IdealRange < 5f) return ("Takes the hits", "gets in close and stays there");
+            return ("Throws at anything", "does not wait for the right target");
+        }
 
         private static string ElementWord(ElementType e) => e switch
         {

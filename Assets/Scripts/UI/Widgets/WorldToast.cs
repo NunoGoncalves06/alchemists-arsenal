@@ -18,9 +18,13 @@ namespace AlchemistsArsenal.UI
         private Combat.CombatantBody _body;
         private TextMeshPro _text;
         private Material _ownMaterial;
+        private SpriteRenderer _plate;   // a look's slip of parchment behind the words
 
         /// <summary>The line on show, or null while hidden.</summary>
-        public string Text => _text != null && _text.enabled ? _text.text : null;
+        public string Text => _line != null && Alive() ? _line : null;
+
+        // The line is kept (the playtest reads it) but not drawn over the fighters.
+        private string _line;
 
         /// <summary>Where the toast is, in the world.</summary>
         public Vector3 Position => transform.position;
@@ -41,12 +45,13 @@ namespace AlchemistsArsenal.UI
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.rectTransform.sizeDelta = new Vector2(6f, 0.6f);
             t.rectTransform.pivot = new Vector2(0.5f, 0f);
-            t.sortingOrder = 60;   // over the fighters, monsters and their bars
+            t.sortingOrder = Art.Look.On ? 320 : 60;   // over the fighters, monsters and their bars
             t.outlineWidth = 0.22f;
             t.outlineColor = new Color32(21, 15, 25, 255);
             // The outline needs this text's own material instance; keep it to free it with the toast.
             toast._ownMaterial = t.fontMaterial;
             if (t.font != null && toast._ownMaterial == t.font.material) toast._ownMaterial = null;
+            toast._plate = Plate(t);
             t.enabled = false;
             toast.Follow();
             return toast;
@@ -56,9 +61,44 @@ namespace AlchemistsArsenal.UI
         public void Set(string richText)
         {
             if (_text == null || !Alive()) return;
-            _text.text = richText;
-            _text.enabled = true;
-            Follow();
+            _line = richText;
+        }
+
+        /// <summary>In a look, a slip of parchment behind words that stand on a picture (their ink is set to suit); otherwise null.</summary>
+        public static SpriteRenderer Plate(TextMeshPro t)
+        {
+            if (!Art.Look.On) return null;
+            t.color = UITheme.Ink900;
+            t.outlineWidth = 0f;
+            var go = new GameObject("Plate");
+            go.transform.SetParent(t.transform, false);
+            var plate = go.AddComponent<SpriteRenderer>();
+            plate.sprite = Slip();
+            plate.drawMode = SpriteDrawMode.Sliced;
+            plate.sharedMaterial = Art.SpriteMaterials.For(plate.sprite);
+            plate.sortingOrder = t.sortingOrder - 1;
+            plate.enabled = false;
+            return plate;
+        }
+
+        private static Sprite _slip;
+
+        /// <summary>The look's paper, with its edge kept whole at any size.</summary>
+        private static Sprite Slip()
+        {
+            if (_slip != null) return _slip;
+            Texture2D paper = Art.Look.Sprite("ui_paper").texture;
+            return _slip = Sprite.Create(paper, new Rect(0, 0, paper.width, paper.height), new Vector2(0.5f, 0.5f), 220f, 0,
+                SpriteMeshType.FullRect, Vector4.one * 8f);
+        }
+
+        public static void Fit(SpriteRenderer plate, TextMeshPro t)
+        {
+            if (plate == null) return;
+            t.ForceMeshUpdate();
+            Bounds b = t.textBounds;
+            plate.transform.localPosition = new Vector3(b.center.x, b.center.y, 0f);
+            plate.size = new Vector2(b.size.x + 0.22f, b.size.y + 0.12f);
         }
 
         private bool Alive()
@@ -80,6 +120,7 @@ namespace AlchemistsArsenal.UI
 
         private void LateUpdate()
         {
+            if (_plate != null) _plate.enabled = _text != null && _text.enabled && Alive();
             if (!Alive())
             {
                 if (_text != null && _text.enabled) _text.enabled = false;

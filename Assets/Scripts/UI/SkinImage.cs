@@ -51,7 +51,7 @@ namespace AlchemistsArsenal.UI
             }
         }
 
-        public override Texture mainTexture => Drawn ? Bake() : base.mainTexture;
+        public override Texture mainTexture => !Drawn ? base.mainTexture : LookSkins.On ? LookSkins.Cut(this).Texture : Bake();
 
         public override void SetVerticesDirty()
         {
@@ -62,6 +62,7 @@ namespace AlchemistsArsenal.UI
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             if (!Drawn) { base.OnPopulateMesh(vh); return; }
+            if (LookSkins.On) { LookSkins.Cut(this).Draw(vh, GetPixelAdjustedRect(), color, For(color) == _skin); return; }
             Rect r = GetPixelAdjustedRect();
             var tint = new Color(1f, 1f, 1f, color.a);
             vh.Clear();

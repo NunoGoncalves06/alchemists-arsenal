@@ -87,6 +87,109 @@ namespace AlchemistsArsenal.Art
             return c.Bake(key, PPU, new Vector2(0.5f, 0f));
         }
 
+        /// <summary>
+        /// The Steeping Vat's wear, one layer over its front picture and in its frame (eight times finer than the jar's
+        /// grid): staves with dark grain, two riveted hoops with a lap plate, a carved band under the rim, verdigris and
+        /// soot. It is drawn only where the front picture is, so the vat's outline never changes.
+        /// </summary>
+        public static Sprite VatDetail()
+        {
+            const string key = "malt_vat_detail";
+            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
+            const int k = 8, W = JarW * k, H = JarH * k;
+            Texture2D src = NewArt.Texture("malt_jar_front_vat");
+            Color32[] art = src != null && src.width == W && src.height == H ? src.GetPixels32() : null;   // rows from the bottom
+            if (src != null) UnityEngine.Object.Destroy(src);
+            bool On(int x, int y) => x >= 0 && y >= 0 && x < W && y < H
+                && (art != null ? art[(H - 1 - y) * W + x].a > 24 : JarInterior(x / k, y / k) || JarLip(x / k, y / k));
+            var c = new PixelCanvas(W, H);
+            void Px(int x, int y, Color32 col) { if (On(x, y)) c.Set(x, y, col); }
+            void Disc(int cx, int cy, float r, Color32 col)
+            {
+                for (int y = Mathf.FloorToInt(cy - r); y <= Mathf.CeilToInt(cy + r); y++)
+                for (int x = Mathf.FloorToInt(cx - r); x <= Mathf.CeilToInt(cx + r); x++)
+                    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) Px(x, y, col);
+            }
+            // Brass and verdigris are what the hoops age to; the soot is what the fire leaves.
+            var seam = new Color32(44, 28, 18, 105); var seamLit = new Color32(255, 232, 196, 38);
+            var grain = new Color32(62, 40, 24, 60); var soot = new Color32(52, 40, 34, 70);
+            var green = new Color32(88, 148, 120, 120); var rust = new Color32(120, 62, 30, 90);
+            const int hoopA = 106, hoopB = 208, hoopH = 9;
+            bool OnHoop(int y) => (y >= hoopA && y < hoopA + hoopH + 1) || (y >= hoopB && y < hoopB + hoopH + 1);
+
+            // Staves: a seam every 24 px, each stave with its own grain.
+            for (int y = 36; y < H - 8; y++)
+            for (int x = 0; x < W; x++)
+            {
+                if (!On(x, y) || OnHoop(y)) continue;
+                int stave = (x + 6) / 24, local = (x + 6) % 24;
+                if (local < 2) c.Set(x, y, seam);
+                else if (local == 2) c.Set(x, y, seamLit);
+                else if (PixelCanvas.Hash(x / 2, y / 11, stave) > 0.92f) c.Set(x, y, grain);
+                else if (PixelCanvas.Hash(x, y / 3, stave + 40) > 0.985f) c.Set(x, y, soot);
+            }
+            // Water stain low on the wood.
+            for (int y = 226; y < H - 8; y++)
+            for (int x = 0; x < W; x++)
+                if (On(x, y) && !OnHoop(y) && c.Get(x, y).a == 0 && PixelCanvas.Hash(x / 3, y / 3, 7) < (y - 226) / 36f * 0.7f)
+                    c.Set(x, y, new Color32(40, 58, 46, (byte)(30 + (y - 226) * 2)));
+
+            // Hoops: edge light and shade, soot and rust wash, a lap plate, rivets, and verdigris running down.
+            foreach (int y0 in new[] { hoopA, hoopB })
+            {
+                for (int x = 18; x <= 270; x++)
+                {
+                    Px(x, y0, new Color32(255, 214, 170, 120));
+                    Px(x, y0 + hoopH - 1, new Color32(70, 32, 18, 140));
+                    Px(x, y0 + hoopH, new Color32(36, 20, 14, 170));
+                    for (int y = y0 + 1; y < y0 + hoopH - 1; y++)
+                    {
+                        float n = PixelCanvas.Hash(x / 4, y / 3, y0);
+                        if (n > 0.82f) Px(x, y, rust);
+                        else if (n < 0.14f) Px(x, y, soot);
+                    }
+                }
+                for (int y = y0 - 2; y <= y0 + hoopH + 1; y++)   // the lap plate over the hoop's join
+                for (int x = 214; x <= 246; x++)
+                {
+                    bool border = y == y0 - 2 || y == y0 + hoopH + 1 || x == 214 || x == 246;
+                    Px(x, y, border ? new Color32(48, 28, 20, 255) : new Color32(138, 84, 54, 255));
+                }
+                for (int x = 30; x <= 258; x += 24)
+                {
+                    bool lap = x > 200;
+                    int cx = lap ? (x < 230 ? 222 : 238) : x;
+                    Disc(cx, y0 + 4, 3.6f, new Color32(40, 30, 28, 255));
+                    Disc(cx, y0 + 4, 2.7f, new Color32(124, 120, 132, 255));
+                    Px(cx - 1, y0 + 3, new Color32(232, 232, 240, 255));
+                    if (PixelCanvas.Hash(cx, y0, 3) > 0.35f)
+                        for (int d = 0, len = 6 + (int)(PixelCanvas.Hash(cx, y0, 9) * 14); d < len; d++)
+                            Px(cx + (d % 5 == 4 ? 1 : 0), y0 + hoopH + 1 + d, new Color32(green.r, green.g, green.b, (byte)(green.a - d * 5)));
+                    if (lap && x > 230) break;   // two rivets on the plate, not three
+                }
+            }
+
+            // The rim: a studded top and a carved band of diamonds under it.
+            for (int x = 0; x < W; x++)
+            {
+                Px(x, 12, new Color32(210, 200, 196, 90));
+                Px(x, 35, new Color32(20, 12, 10, 160));
+                for (int y = 9; y < 24; y++)
+                    if (PixelCanvas.Hash(x / 5, y / 2, 21) > 0.9f) Px(x, y, soot);
+            }
+            for (int x = 40; x < W - 40; x += 28) { Disc(x, 17, 2.4f, new Color32(36, 30, 32, 255)); Disc(x, 17, 1.6f, new Color32(150, 146, 156, 255)); }
+            for (int x = 30; x < W - 24; x += 14)
+                for (int y = 25; y <= 33; y++)
+                {
+                    int d = Mathf.Abs(x - 30) % 28 == 0 ? 0 : 1;   // diamonds and the gaps between
+                    int reach = 4 - Mathf.Abs(y - 29);
+                    if (d == 0 && reach > 0)
+                        for (int dx = -reach + 1; dx < reach; dx++)
+                            Px(x + dx, y, dx + (y - 29) < 0 ? new Color32(168, 124, 88, 235) : new Color32(86, 58, 40, 235));
+                }
+            return c.Bake(key, PPU * k, new Vector2(0.5f, 0f));
+        }
+
         /// <summary>Steeping water in the jar up to row <paramref name="level"/> (<see cref="JarH"/> is empty).</summary>
         public static Sprite JarWater(int level)
         {
@@ -166,75 +269,64 @@ namespace AlchemistsArsenal.Art
             return c.Bake(key, PPU, new Vector2(0.5f, 0.25f));
         }
 
-        /// <summary>
-        /// The Draught Kiln's log conveyor: a dark belt over a rail, with a roller at each end,
-        /// <paramref name="lengthPx"/> long. The belt's ridges step along with
-        /// <paramref name="frame"/> (0-3), right to left, toward the fire. Pivot at the left end, mid-height.
-        /// </summary>
-        public static Sprite Conveyor(int lengthPx, int frame)
+        /// <summary>A picture kept as a file only, at the bench art's scale; null when this look has none.</summary>
+        internal static Sprite Filed(string key, Vector2 pivot, float ppu = PPU * 8f)
         {
-            lengthPx = Mathf.Clamp(lengthPx, 12, 160);
-            frame = ((frame % 4) + 4) % 4;
-            string key = $"kiln_conveyor_{lengthPx}_{frame}";
             if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            int w = lengthPx, h = 8;
-            var c = new PixelCanvas(w, h);
-            // The rail under the belt, and two legs.
-            c.Fill((x, y) => y >= 5 && y <= 6 && x >= 3 && x <= w - 4, (x, y) => S(Iron, 0.45f, x, y));
-            c.Fill((x, y) => y == 7 && (x == w / 3 || x == (2 * w) / 3), (x, y) => S(Iron, 0.35f, x, y));
-            // The belt: dark rubbered canvas, its ridges marching left.
-            c.Fill((x, y) => y >= 1 && y <= 4 && x >= 3 && x <= w - 4, (x, y) =>
-            {
-                bool ridge = y == 1 && ((x + frame) % 4) == 0;
-                return S(Iron, ridge ? 0.75f : y == 1 ? 0.3f : 0.18f, x, y);
-            });
-            // A roller at each end, its spoke turning with the frame.
-            foreach (int cx in new[] { 3, w - 4 })
-            {
-                c.Fill((x, y) => PixelCanvas.InEllipse(x, y, cx + 0.5f, 3.5f, 3f, 3f), (x, y) =>
-                    S(Copper, PixelCanvas.SphereLight(x, y, cx + 0.5f, 3.5f, 3f, 3f, 0.3f), x, y));
-                int sx = cx + (frame == 1 ? 1 : frame == 3 ? -1 : 0), sy = 3 + (frame == 0 ? -1 : frame == 2 ? 1 : 0);
-                c.Fill((x, y) => x == sx && y == sy, (x, y) => S(Iron, 0.2f, x, y));
-            }
-            c.Outline(K);
-            return c.Bake(key, PPU, new Vector2(0f, 0.5f));
+            Texture2D tex = NewArt.Texture(key);
+            return tex == null ? null : PixelCanvas.Keep(key, NewArt.Make(tex, ppu, pivot));
         }
 
         /// <summary>
-        /// A squat slatted crate heaped with sprouted malt, rootlets showing: where green
-        /// malt waits for the kiln before the Turning Vat. Drawn on the sack's canvas and
-        /// pivot, so it stands where a sack stood; but not a sack.
+        /// The drawn seeds' pixels to a unit: their bean is 26 of their 128 pixels long, drawn here as long as
+        /// its body (<see cref="AlchemistsArsenal.Crafting.MaltShared.SeedSize"/>, 0.45 at art scale 1), so the
+        /// picture covers what the hand grabs and the pile packs as it looks.
         /// </summary>
-        public static Sprite MaltCrate()
+        public const float SeedPpu = 26f / 0.45f;
+
+        /// <summary>The sack upside down in the hand, its mouth where the seeds fall from.</summary>
+        public static Sprite SackPouring() => Filed("malt_sack_pour", new Vector2(12.5f / 26f, 1f)) ?? Sack();
+
+        /// <summary>The most logs a pile is drawn with; a bigger stock looks the same and is counted on its tag.</summary>
+        public const int PileMax = 10;
+
+        /// <summary>The woodpile with <paramref name="n"/> logs on it, each lying in the hollow of two below; null for none.</summary>
+        public static Sprite Pile(int n) => n <= 0 ? null : Filed("malt_logs_" + Mathf.Min(n, PileMax), new Vector2(0.5f, 0.02f)) ?? LogPile();
+
+        /// <summary>One to four logs burning in a grate.</summary>
+        public static Sprite BurningLogs(int n) => n <= 0 ? null : Filed("fire_logs_" + Mathf.Min(n, 4), new Vector2(0.5f, 0.05f)) ?? Log();
+
+        /// <summary>A seed of one plant (each element is its own plant), bare (0) or sprouting (1 root, 2 longer root, 3 first leaves).</summary>
+        public static Sprite Seed(AlchemistsArsenal.Combat.ElementType kind, int sprout) =>
+            Filed($"seed_{kind}_{Mathf.Clamp(sprout, 0, 3)}", new Vector2(0.5f, 0.5f), SeedPpu) ?? Grain(false, sprout);
+
+        /// <summary>A rooted seed with its shoot and two leaves, <paramref name="stage"/> 1 small to 3 big; pivot at the seed's top.</summary>
+        public static Sprite Shoot(AlchemistsArsenal.Combat.ElementType kind, int stage) =>
+            Filed($"sprout_{kind}_{Mathf.Clamp(stage, 1, 3)}", new Vector2(0.5f, 1f - 150f / 288f), SeedPpu * 2f);
+
+        /// <summary>A leaf of one plant lying along +x, fresh or kiln-dried; <paramref name="upright"/> stands it stem down (the prep bench).</summary>
+        public static Sprite Leaf(AlchemistsArsenal.Combat.ElementType kind, bool dried, bool upright = false) =>
+            Filed($"leaf_{kind}_{(dried ? "d" : "f")}{(upright ? "_up" : "")}", new Vector2(0.5f, 0.5f));
+
+        // The basket is two pictures with the leaves between them: its back and its front rim. Until the
+        // finished pair is drawn, the old empty crate is the back and the rim is cut from its lower half.
+        private const string BasketBackKey = "basket_back", BasketRimKey = "basket_front";
+        /// <summary>How far up the back picture the front wall reaches (from its foot, 0..1): the floor starts at row 171 of 240.</summary>
+        public const float BasketRimHeight = 0.29f;
+        private static Sprite _rimCut;
+
+        /// <summary>The basket seen from behind its contents: the whole empty basket, hung from its top.</summary>
+        public static Sprite BasketBack() => Filed(BasketBackKey, new Vector2(12.5f / 26f, 1f)) ?? Sack();
+
+        /// <summary>The basket's front wall, drawn over the leaves so they sit inside it.</summary>
+        public static Sprite BasketRim()
         {
-            const string key = "malt_crate";
-            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 26, h = 30;
-            var c = new PixelCanvas(w, h);
-            // The crate: planks across, posts at the corners, a rim.
-            c.Fill((x, y) => y >= 14 && y <= h - 2 && x >= 1 && x <= w - 2, (x, y) =>
-            {
-                bool post = x <= 3 || x >= w - 4;
-                bool seam = (y - 14) % 5 == 4;
-                float light = post ? 0.42f : 0.8f - (x - 4) * 0.008f;
-                return S(Wood, seam ? light - 0.3f : light, x, y);
-            });
-            c.Fill((x, y) => y >= 13 && y <= 14 && x >= 0 && x <= w - 1, (x, y) => S(Wood, 0.95f, x, y));   // the rim
-            c.Fill((x, y) => (x == 2 || x == w - 3) && (y == 17 || y == 25), (x, y) => S(Iron, 0.7f, x, y));   // nails
-            // The heap: pale malt, with the green of its rootlets through it and over it.
-            c.Fill((x, y) => PixelCanvas.InEllipse(x, y, 12.5f, 12f, 11f, 6.5f) && y <= 14, (x, y) =>
-            {
-                int hash = (x * 7 + y * 13) % 11;
-                if (hash < 3) return S(Sprout, 0.35f + (y < 10 ? 0.45f : 0.1f), x, y);
-                return S(Barley, 0.55f + ((x + y) % 4) * 0.08f - (x - 3) * 0.01f, x, y);
-            });
-            for (int i = 0; i < 6; i++)   // rootlets curling over the rim
-            {
-                int rx = 4 + i * 3 + (i % 2);
-                c.Fill((x, y) => x == rx && y >= 12 && y <= 15, (x, y) => S(Sprout, y == 12 ? 1f : 0.55f, x, y));
-            }
-            c.Outline(K);
-            return c.Bake(key, PPU, new Vector2(12.5f / w, 1f));
+            if (BasketRimKey != null && Filed(BasketRimKey, new Vector2(12.5f / 26f, 1f)) is Sprite drawn) return drawn;
+            Sprite back = BasketBack();
+            if (_rimCut != null && _rimCut.texture == back.texture) return _rimCut;
+            Rect r = back.textureRect;
+            var low = new Rect(r.x, r.y, r.width, r.height * BasketRimHeight);
+            return _rimCut = Sprite.Create(back.texture, low, new Vector2(back.pivot.x / r.width, back.pivot.y / low.height), back.pixelsPerUnit);
         }
 
         // ----------------------------------------------------------- the kiln

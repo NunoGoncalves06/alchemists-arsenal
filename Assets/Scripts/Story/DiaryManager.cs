@@ -36,6 +36,33 @@ namespace AlchemistsArsenal.Story
                         "Five roads to the Peak. I will arm anyone who walks them.",
                         DiaryUnlock.Manual),
 
+                    DiaryEntryData.Create("diary_rules", "Grandmother's Rules",
+                        "One leaf for every road. Kettleleaf takes the fire, the flood, the root, the venom or the violet, " +
+                        "whichever seed you start from. The rest is her rules.\n" +
+                        "Wake the seed in water, and turn it. Dry the leaf by a fire you feed yourself. Break it in the stone " +
+                        "mortar. Brew it at the hearth. Seal it in a flask its carrier already trusts.\n" +
+                        "Tam used to split the logs. Now I count them every morning.",
+                        DiaryUnlock.Flag(StoryDirector.RulesKnown)),
+
+                    DiaryEntryData.Create("diary_rookie", "Four Dents",
+                        "The Rookie will not tell me their name. \"Names are for people who come back,\" they said, and laughed, " +
+                        "and then stopped.\n" +
+                        "The copper flask was their mother's. She put a dent in it for every road she came home from. There are four, " +
+                        "and a smooth place left for the fifth.",
+                        DiaryUnlock.Flag(StoryDirector.KnowsRookie)),
+
+                    DiaryEntryData.Create("diary_mira", "The Slot in the Green Jar",
+                        "Mira Thorn signed on today. Too old to brew, she says, and not too old to stand in front of something.\n" +
+                        "Her jar has a slot down the side no wider than a grass blade. It opens when the ladle comes near and shuts " +
+                        "when it leaves. She cut it to watch the leaf turn. When I asked who taught her that, she looked at the kettle.",
+                        DiaryUnlock.Flag(StoryDirector.KnowsMira)),
+
+                    DiaryEntryData.Create("diary_otho", "What Otho Is Paying For",
+                        "Otho Vance counts everything twice, so I asked what a caravan factor wants on the mountain road.\n" +
+                        "His daughter Lise went to the Coven's school four winters ago. She wrote every week, and then she didn't. " +
+                        "His flask is square brass, so it cannot roll off a wagon. He means to get it all the way up there.",
+                        DiaryUnlock.Flag(StoryDirector.KnowsOtho)),
+
                     DiaryEntryData.Create("diary_ww", "Under the Whispering Woods",
                         "Rookie came back with bark in their hair. They said the trees whispered all the way home, " +
                         "the same word over and over.\n" +
@@ -61,7 +88,8 @@ namespace AlchemistsArsenal.Story
 
                     DiaryEntryData.Create("diary_frost", "Sleepers in the Ice",
                         "There are children asleep in the caverns, under the ice, a violet thread tied round every wrist.\n" +
-                        "Tam had a thread like that the night Veil brought the letter. I thought it was a ribbon from the school.",
+                        "Tam had a thread like that the night Veil brought the letter. I thought it was a ribbon from the school.\n" +
+                        "One of them has a name stitched in her collar. Lise.",
                         DiaryUnlock.Biome(2)),
 
                     DiaryEntryData.Create("diary_swamp", "What Mira Would Not Say",
@@ -95,6 +123,7 @@ namespace AlchemistsArsenal.Story
 
                     DiaryEntryData.Create("diary_after", "The Doorway",
                         "Veil came back for Tam this morning. She found every hero I have ever armed standing in my doorway.\n" +
+                        "Otho was there with Lise, who has slept four winters and will not sit down.\n" +
                         "The Coven is bigger than one Matriarch. Fine. The shop is bigger than one witch.",
                         DiaryUnlock.Flag(StoryDirector.Epilogue)),
                 };
@@ -114,6 +143,7 @@ namespace AlchemistsArsenal.Story
         public static void EvaluateAfterExpedition(RunState state, int biomeIndex, ExpeditionReport report)
         {
             if (state == null || report == null) return;
+            EvaluateStory(state);
 
             foreach (DiaryEntryData e in All)
             {
@@ -135,6 +165,7 @@ namespace AlchemistsArsenal.Story
         public static void EvaluateStory(RunState state)
         {
             if (state == null) return;
+            StoryDirector.NoteWhoIsHere(state);
             foreach (DiaryEntryData e in All)
                 if (e.unlock.kind == DiaryUnlockKind.StoryFlag && !state.HasDiary(e.id) && StoryDirector.Has(state, e.unlock.param))
                     TryUnlock(state, e.id);

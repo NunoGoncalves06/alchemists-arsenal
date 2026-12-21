@@ -5,7 +5,7 @@
 ; Output: installer\Output\AlchemistsArsenal-Setup.exe
 
 #define AppName        "Alchemist's Arsenal"
-#define AppVersion     "1.0.0"
+#define AppVersion     "2.0.0"
 #define AppPublisher   "Alchemist's Arsenal Team"
 #define AppExeName     "AlchemistsArsenal.exe"
 #define BuildDir       "..\build"

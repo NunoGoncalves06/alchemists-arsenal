@@ -7,7 +7,7 @@ namespace AlchemistsArsenal.UI.Stations
 {
     /// <summary>
     /// The Bottling bench. Everything happens on the bench itself
-    /// (<see cref="BottlingBench"/>): drag the ladle down to pour to the line etched
+    /// (<see cref="BottlingBench"/>): turn the press's screw to fill to the line etched
     /// on the glass, carry the cork to the neck, drag the right label onto the
     /// flask. This panel adds one caption saying what the bench wants next.
     /// </summary>

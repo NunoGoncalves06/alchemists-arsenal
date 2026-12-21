@@ -92,7 +92,8 @@ namespace AlchemistsArsenal.UI.Stations
             {
                 if (pot.Sticking) return "It's catching. Get the spoon back in.";
                 if (pot.InBand && pot.StirringCorrectly) return "It's turning by itself. Push again before it slows.";
-                return "Bring the spoon to the brew and push it round.";
+                return pot.OnEmbers ? "No logs left, so it brews on the embers. Bring the spoon in and push it round."
+                    : "Bring the spoon to the brew and push it round.";
             }
             if (pot.StirringBackwards) return pot.RequiredClockwise ? "Wrong way. Stir clockwise." : "Wrong way. Stir anticlockwise.";
             if (pot.TooFast) return pot.Slosh01 > 0.5f ? "It's about to slop over. Ease off." : "A little fast. Ease off.";

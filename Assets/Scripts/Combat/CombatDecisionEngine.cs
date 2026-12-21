@@ -53,7 +53,8 @@ namespace AlchemistsArsenal.Combat
             out ScoredCandidate best,
             List<ScoredCandidate> breakdown = null,
             Func<ICombatant, WardSnapshot> wardResolver = null,
-            Func<BombData, float> throwerDamageFor = null)
+            Func<BombData, float> throwerDamageFor = null,
+            Func<ICombatant, float> targetBias = null)
         {
             request = default;
             best = default;
@@ -76,6 +77,8 @@ namespace AlchemistsArsenal.Combat
 
                 float distance = Vector2.Distance(self.Position, target.Position);
                 float closingSpeed = ClosingSpeed(self, target);
+                // A fighter's lean towards a kind of target. Floored, so it nudges the choice and never vetoes it.
+                float bias = targetBias != null ? Mathf.Clamp(targetBias(target), 0.6f, 1.4f) : 1f;
 
                 for (int b = 0; b < readyBombs.Count; b++)
                 {
@@ -104,7 +107,7 @@ namespace AlchemistsArsenal.Combat
                         potionQuality01, distance, closingSpeed, clusterCount,
                         warded, wardElement);
 
-                    float score = UtilityScorer.ScoreAction(considerations, in ctx);
+                    float score = UtilityScorer.ScoreAction(considerations, in ctx) * bias;
 
                     breakdown?.Add(new ScoredCandidate(bomb, target, score, clusterCount));
 

@@ -38,6 +38,10 @@ namespace AlchemistsArsenal.Core
         private readonly List<CombatantBody> _party = new List<CombatantBody>();
         private BiomeData _biome;
 
+        private readonly List<ElementType> _flaskElements = new List<ElementType>();
+        /// <summary>The element in this party member's flasks.</summary>
+        public ElementType FlaskElement(int i) => i >= 0 && i < _flaskElements.Count ? _flaskElements[i] : ElementType.Nature;
+
         /// <summary>Who went out today, in party order. Parallel to <see cref="Party"/>.</summary>
         public IReadOnlyList<HeroRecord> PartyRecords => _partyRecords;
 
@@ -77,7 +81,6 @@ namespace AlchemistsArsenal.Core
 
             // Presentation that lives and dies with the arena.
             Vfx.VfxWorld.Create(transform, seed: 4242);
-            Vfx.DamagePopups.Create(transform);
             BombProjectile2D.OnDetonatedGlobal += OnDetonated;
 
             // The region itself: its floor, its scenery, the air over it. This was one
@@ -207,6 +210,7 @@ namespace AlchemistsArsenal.Core
             string fighterName = hero != null ? hero.displayName : (index == 0 ? FighterName : "Rookie");
             string fighterId = hero != null ? hero.portraitId : (index == 0 ? FighterId : "rookie");
             _partyRecords.Add(hero);
+            _flaskElements.Add(loadout != null && loadout.Slots.Count > 0 && loadout.Slots[0].bomb != null ? loadout.Slots[0].bomb.Element : ElementType.Nature);
 
             var go = new GameObject($"Adventurer_{fighterName}");
             go.transform.SetParent(transform, false);
@@ -264,7 +268,9 @@ namespace AlchemistsArsenal.Core
             ai.Configure(body, loadout, matrix, considerations);
             ai.ConfigureHero(affinity, stats.DamageScale, index * 0.08f);
             if (loadout != null) ai.ConfigurePotionQuality(loadout.PotionQuality01);
-            go.AddComponent<BallisticBombLauncher>().Configure(ai, matrix);
+            var launcher = go.AddComponent<BallisticBombLauncher>();
+            launcher.Configure(ai, matrix);
+            launcher.FighterId = fighterId;
 
             // A player-marker ring under the adventurer's feet — no monster has one —
             // plus a larger sprite than before. Exhaustive code search found no
@@ -279,9 +285,9 @@ namespace AlchemistsArsenal.Core
             // the boots reads as a ground marker.
             var marker = new GameObject("PlayerMarker");
             marker.transform.SetParent(go.transform, false);
-            marker.transform.localPosition = new Vector3(0f, -0.95f, 0f);
-            PixelArt.AddDisc(marker, new Color(0.35f, 0.95f, 1f, 0.55f), 4);
-            marker.transform.localScale = new Vector3(1.5f, 0.55f, 1f);
+            marker.transform.localPosition = new Vector3(0f, Art.Look.On ? -0.82f : -0.95f, 0f);
+            PixelArt.AddDisc(marker, new Color(0.35f, 0.95f, 1f, Art.Look.On ? 0.3f : 0.55f), 4);
+            marker.transform.localScale = Art.Look.On ? new Vector3(1.25f, 0.36f, 1f) : new Vector3(1.5f, 0.55f, 1f);
 
             var art = new GameObject("Art");
             art.transform.SetParent(go.transform, false);
@@ -289,11 +295,16 @@ namespace AlchemistsArsenal.Core
             // The flask they were handed at the Delivery bench, at their belt.
             if (loadout != null && loadout.Slots.Count > 0 && loadout.Slots[0].bomb != null)
             {
-                var flask = new GameObject("BeltFlask");
-                flask.transform.SetParent(art.transform, false);
-                flask.transform.localPosition = new Vector3(0.42f, -0.15f, 0f);
-                PixelArt.AddSprite(flask, Art.PixelSprites.Flask(loadout.Slots[0].bomb.Element), 7, 0.42f);
-                flask.AddComponent<BeltFlaskView>().Bind(ai);   // empty-handed after the last throw
+                // The belt follows the drawn waist frame by frame; the flask hangs from it by the neck and swings.
+                var belt = new GameObject("BeltFlask");
+                belt.transform.SetParent(art.transform, false);
+                belt.transform.localPosition = new Vector3(-0.07f, -0.02f, 0f);
+                var flask = new GameObject("Flask");
+                flask.transform.SetParent(belt.transform, false);
+                SpriteRenderer flaskArt = PixelArt.AddSprite(flask, Art.PixelSprites.Flask(loadout.Slots[0].bomb.Element, fighterId), 7, 0.2f);
+                if (flaskArt.sprite != null)
+                    flask.transform.localPosition = new Vector3(0f, -0.85f * flaskArt.sprite.bounds.max.y * flask.transform.localScale.y, 0f);
+                belt.AddComponent<BeltFlaskView>().Bind(ai);   // empty-handed after the last throw
             }
             Vfx.BodyVisuals.Attach(go, art.transform);
             go.SetActive(true);

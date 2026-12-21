@@ -16,7 +16,7 @@ namespace AlchemistsArsenal.Core
     public class RunState
     {
         /// <summary>Bumped whenever the shape below changes; <see cref="SaveSystem.Migrate"/> handles older files.</summary>
-        public const int CurrentVersion = 3;   // 2: storyFlags, endingSeen · 3: contracts (one per fighter)
+        public const int CurrentVersion = 5;   // 2: storyFlags, endingSeen · 3: contracts (one per fighter) · 4: firewood · 5: rebuilt bench machines
 
         public int saveVersion = CurrentVersion;
         public int slot = 0;
@@ -87,6 +87,13 @@ namespace AlchemistsArsenal.Core
         /// the day is fully resolved (paid + advanced) the moment you reach Evening.
         /// </summary>
         public int lastResolvedDay = 0;
+
+        /// <summary>Firewood by the door (see <see cref="LogStock"/>). A save from before there was any opens with a full pile.</summary>
+        public int logs = LogStock.Max;
+        /// <summary>The last day whose delivery of logs was taken in.</summary>
+        public int logsDay = 0;
+        /// <summary>The pile after that delivery: what a day started again goes back to.</summary>
+        public int logsAtDawn = 0;
 
         // ----------------------------------------------------------------- helpers
 
@@ -160,6 +167,8 @@ namespace AlchemistsArsenal.Core
             {
                 if (h == null) continue;
                 if (h.deployed && (used >= cap || !h.IsFit(day))) h.deployed = false;
+                // Back from a fall today: rejoins the party, or the next try goes out short-handed.
+                if (!h.deployed && h.restUntilDay == day && day > 0 && used < cap) h.deployed = true;
                 if (h.deployed) used++;
             }
             if (used > 0) return;
@@ -190,7 +199,7 @@ namespace AlchemistsArsenal.Core
         /// <summary>A fresh slot: only the starting Rookie and day 1.</summary>
         public static RunState NewGame(int slot)
         {
-            return new RunState { slot = slot, saveVersion = CurrentVersion };
+            return new RunState { slot = slot, saveVersion = CurrentVersion, logs = LogStock.Start };
         }
     }
 }

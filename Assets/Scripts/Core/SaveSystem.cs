@@ -202,6 +202,9 @@ namespace AlchemistsArsenal.Core
             s.ownedHerbs ??= new System.Collections.Generic.List<string>();
             s.ownedUpgrades ??= new System.Collections.Generic.List<string>();
             s.seenUpgrades ??= new System.Collections.Generic.List<string>();
+            // v5: the Auto Crusher and the Auto Doser were rebuilt as the Mechanical Pestle and the Self-turning Screw.
+            Data.UpgradeCatalog.RenameRebuilt(s.ownedUpgrades);
+            Data.UpgradeCatalog.RenameRebuilt(s.seenUpgrades);
             if (s.seenLessons == null)
             {
                 // A save from before the lessons: its day-one tutorial covered the basics.

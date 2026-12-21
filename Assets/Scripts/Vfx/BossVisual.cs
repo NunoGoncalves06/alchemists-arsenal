@@ -58,6 +58,8 @@ namespace AlchemistsArsenal.Vfx
         }
 
         private string _id;
+        /// <summary>Whose attack set this is: "wood", "frost", "swamp" or "hex" (<see cref="BossArt.Guardians"/>).</summary>
+        private string _guardian = "hex";
         private Rigidbody2D _rb;
         private CombatantBody _body;
         private BossPhaseManager _boss;
@@ -65,7 +67,7 @@ namespace AlchemistsArsenal.Vfx
 
         private Transform _art, _rig;
         private SortingGroup _group;
-        private SpriteRenderer _shadow, _ward;
+        private SpriteRenderer _shadow, _ward, _wardSigns;
         private readonly List<Part> _parts = new List<Part>();
         private readonly List<TelegraphDecal> _decals = new List<TelegraphDecal>();
 
@@ -222,9 +224,14 @@ namespace AlchemistsArsenal.Vfx
             v._id = def != null && def.VisualId == Woodwose ? Woodwose : Matriarch;
             v._broken = def != null && def.Broken;
             v._frozen = def != null && !def.Broken && def.Tier == 1;
+            v._guardian = GuardianOf(def);
             v.Build();
             return v;
         }
+
+        /// <summary>Which guardian's attack set <paramref name="def"/> uses: the Woodwose by its meeting (frozen in the Caverns, broken in the Swamp), else the Matriarch.</summary>
+        public static string GuardianOf(BossDefinition def) =>
+            def == null || def.VisualId != Woodwose ? "hex" : def.Broken ? "swamp" : def.Tier == 1 ? "frost" : "wood";
 
         private void Build()
         {
@@ -250,9 +257,10 @@ namespace AlchemistsArsenal.Vfx
             w.transform.SetParent(_art, false);
             w.transform.localPosition = new Vector3(0f, _id == Woodwose ? 2.3f : 2.7f, 0f);
             _ward = w.AddComponent<SpriteRenderer>();
-            SetSprite(_ward, BossArt.WardRunes());
+            SetSprite(_ward, BossArt.WardGlass());
             _ward.sortingOrder = 60;
             _ward.enabled = false;
+            _wardSigns = Overlay(w.transform, BossArt.WardRunes(), Vector3.zero, 61);
         }
 
         private void BuildWoodwose()
@@ -483,7 +491,7 @@ namespace AlchemistsArsenal.Vfx
                 float live = pattern.Shape == BossAttackShape.Volley
                     ? windup + BossAttackExecutor.FlightSeconds(pattern, from, s)
                     : windup;
-                _decals.Add(TelegraphDecal.Circle(Arena, s, pattern.AreaRadius, fill, live));
+                _decals.Add(TelegraphDecal.Circle(Arena, s, pattern.AreaRadius, fill, live, BossArt.WarnMark(_guardian)));
             }
         }
 
@@ -517,7 +525,7 @@ namespace AlchemistsArsenal.Vfx
             switch (pattern.Shape)
             {
                 case BossAttackShape.Shockwave:
-                    TelegraphDecal.Ripple(Arena, at, pattern.AreaRadius, c);
+                    TelegraphDecal.Ripple(Arena, at, pattern.AreaRadius, Color.white, BossArt.ShockMark(_guardian));
                     for (int i = 0; i < 14; i++)
                     {
                         float a = i / 14f * Mathf.PI * 2f;
@@ -528,11 +536,13 @@ namespace AlchemistsArsenal.Vfx
                     if (_id == Woodwose) Shed(3, at);
                     break;
                 case BossAttackShape.Volley:
+                    AttackSprite.Burst(Arena, at, BossArt.ImpactArt(_guardian), Mathf.Max(0.8f, pattern.AreaRadius * 1.1f));
                     vfx?.Burst(at, _id == Woodwose ? c : (Color)BossArt.HexHot, 10, 3f, 0.1f, 0.4f, glow: _id != Woodwose);
                     vfx?.Puff(at, dust, 2, 0.2f, 0.5f);
                     CameraRig.Shake(0.06f + 0.06f * caught);
                     break;
                 default:
+                    AttackSprite.Strike(Arena, at, BossArt.StrikeArt(_guardian), Mathf.Clamp(pattern.AreaRadius * 0.8f, 1f, 2.2f));
                     vfx?.Burst(at, c, 18, pattern.AreaRadius * 2.6f, 0.12f, 0.5f);
                     vfx?.Puff(at, dust, 5, pattern.AreaRadius * 0.5f, 0.8f);
                     CameraRig.Shake(0.28f + 0.08f * caught);
@@ -555,27 +565,32 @@ namespace AlchemistsArsenal.Vfx
             if (best != null) best.Land();
         }
 
-        /// <summary>Dress a projectile this boss just threw.</summary>
+        /// <summary>Dress a projectile this boss just threw, in its guardian's own look (the glow is in the art).</summary>
         private void Dress(BossProjectile2D p)
         {
             if (p == null) return;
-            bool thorn = _id == Woodwose;
-            p.FaceVelocity = thorn;
+            bool orb = _guardian == "hex";
+            p.FaceVelocity = !orb;
             var art = new GameObject("Art");
             art.transform.SetParent(p.transform, false);
             var sr = art.AddComponent<SpriteRenderer>();
-            SetSprite(sr, thorn ? BossArt.Thorn() : BossArt.HexOrb());
+            SetSprite(sr, BossArt.Missile(_guardian));
             sr.sortingOrder = VfxWorld.SortingOrder - 2;
-            var glow = Glow(p.transform, thorn ? BossArt.GlowAmber() : BossArt.GlowHex(), Vector3.zero, VfxWorld.SortingOrder - 3, thorn ? 0.6f : 1.1f);
-            glow.color = new Color(1f, 1f, 1f, thorn ? 0.45f : 0.8f);
 
+            if (orb)
+            {
+                AttackSprite.Trail(Arena, p.Body, BossArt.OrbTrail(), VfxWorld.SortingOrder - 3);
+                return;
+            }
             var trail = p.gameObject.AddComponent<TrailRenderer>();
-            trail.time = thorn ? 0.12f : 0.28f;
-            trail.startWidth = thorn ? 0.12f : 0.26f;
+            trail.time = 0.12f;
+            trail.startWidth = 0.12f;
             trail.endWidth = 0f;
             trail.minVertexDistance = 0.05f;
             trail.sharedMaterial = SpriteMaterials.Particle(SpriteMaterials.ParticleBlend.Additive);
-            Color tc = thorn ? new Color(0.9f, 0.8f, 0.55f, 0.5f) : new Color(0.95f, 0.5f, 0.9f, 0.7f);
+            Color tc = _guardian == "frost" ? new Color(0.62f, 0.86f, 1f, 0.5f)
+                : _guardian == "swamp" ? new Color(0.66f, 0.82f, 0.25f, 0.5f)
+                : new Color(0.9f, 0.8f, 0.55f, 0.5f);
             trail.startColor = tc;
             trail.endColor = new Color(tc.r, tc.g, tc.b, 0f);
             trail.sortingOrder = VfxWorld.SortingOrder - 4;
@@ -823,14 +838,16 @@ namespace AlchemistsArsenal.Vfx
 
         private void AnimateWard(float dt)
         {
-            _ward.enabled = _wardAmt > 0.01f;
+            _ward.enabled = _wardSigns.enabled = _wardAmt > 0.01f;
             if (!_ward.enabled) return;
-            _ward.transform.localRotation = Quaternion.Euler(0f, 0f, _t * 25f);
-            float s = 2.6f * Mathf.Lerp(0.6f, 1f, _wardAmt) * (1f + 0.03f * Mathf.Sin(_t * 5f));
+            _wardSigns.transform.localRotation = Quaternion.Euler(0f, 0f, _t * 25f);
+            float s = 1.3f * Mathf.Lerp(0.6f, 1f, _wardAmt) * (1f + 0.03f * Mathf.Sin(_t * 5f));
             _ward.transform.localScale = new Vector3(s, s * 0.92f, 1f);
             Color c = _wardColor;
-            c.a = _wardAmt * (0.55f + 0.2f * Mathf.Sin(_t * 4f));
+            c.a = _wardAmt * (0.62f + 0.1f * Mathf.Sin(_t * 4f));
             _ward.color = c;
+            c.a = _wardAmt;
+            _wardSigns.color = Color.Lerp(c, Color.white, 0.35f);
         }
 
         private void AnimateFlash()
@@ -884,7 +901,7 @@ namespace AlchemistsArsenal.Vfx
             // Whatever motion it was in (mid-spin it is mirrored or edge-on), it falls square.
             if (_rig != null) { _rig.localScale = Vector3.one; _rig.localPosition = Vector3.zero; }
             if (_mFloat != null) { _mFloat.localRotation = Quaternion.identity; _mFloat.localScale = Vector3.one; }
-            _ward.enabled = false;
+            _ward.enabled = _wardSigns.enabled = false;
             // Out of the fight at once: nothing walks into it or throws at it now.
             PhysicsKit.GameLayers.Assign(gameObject, PhysicsKit.GameLayers.Debris, includeChildren: false);
             if (_rb != null) { _rb.linearVelocity = Vector2.zero; _rb.bodyType = RigidbodyType2D.Kinematic; }

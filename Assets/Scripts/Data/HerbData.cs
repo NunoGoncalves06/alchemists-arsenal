@@ -18,7 +18,7 @@ namespace AlchemistsArsenal.Data
         [Range(1, 3)] [SerializeField] private int potency = 2;
         [Tooltip("Wilted leaves pay half. They also look it: darker, and they droop.")]
         [SerializeField] private bool wilted;
-        [Tooltip("Body mass on the bench. Potent roots are denser than a dry leaf.")]
+        [Tooltip("Body mass on the bench. A potent leaf is denser than a thin one.")]
         [Min(0.05f)] [SerializeField] private float mass = 0.3f;
 
         public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? name : displayName;
@@ -41,11 +41,11 @@ namespace AlchemistsArsenal.Data
 
         public static string NameFor(ElementType e, int variant) => e switch
         {
-            ElementType.Nature => variant == 0 ? "Bark Shaving" : "Moss Cap",
-            ElementType.Fire => variant == 0 ? "Ember Root" : "Cinder Pod",
-            ElementType.Water => variant == 0 ? "Frost Lily" : "Deepwater Kelp",
-            ElementType.Poison => variant == 0 ? "Bog Spore" : "Viper Leaf",
-            _ => variant == 0 ? "Star Anise" : "Hexbloom",
+            ElementType.Nature => variant == 0 ? "Oak Leaf" : "Moss Leaf",
+            ElementType.Fire => variant == 0 ? "Ember Leaf" : "Cinder Leaf",
+            ElementType.Water => variant == 0 ? "Frost Lily Leaf" : "Deepwater Kelp",
+            ElementType.Poison => variant == 0 ? "Bog Leaf" : "Viper Leaf",
+            _ => variant == 0 ? "Star Leaf" : "Hex Leaf",
         };
     }
 }

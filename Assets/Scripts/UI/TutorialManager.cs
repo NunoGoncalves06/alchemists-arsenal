@@ -135,10 +135,56 @@ namespace AlchemistsArsenal.UI
                 Begin(l);
                 break;
             }
+            if (_current == null) IdleHint(level);
+        }
+
+        // ----------------------------------------------------------- idle hint
+
+        /// <summary>Seconds without any mouse movement or press before the bench's next step is lit again.</summary>
+        public const float IdleHintAfter = 2f;
+        private float _idleFor;
+        private Vector3 _lastMouse;
+        private Lesson _hint;
+
+        /// <summary>
+        /// A player stuck on a step: after <see cref="IdleHintAfter"/> s of a still mouse, the spotlight points at the
+        /// step the bench is waiting for (an already learnt lesson's target and words), until the mouse moves.
+        /// </summary>
+        private void IdleHint(int level)
+        {
+            if (Application.isBatchMode) return;   // the playtest drives a scripted pointer: the real mouse never moves
+            Vector3 m = Input.mousePosition;
+            bool moved = (m - _lastMouse).sqrMagnitude > 0.25f || Input.GetMouseButton(0) || Input.GetMouseButton(1);
+            _lastMouse = m;
+            if (moved || TimeControl.Paused) { _idleFor = 0f; EndHint(); return; }
+            _idleFor += Time.unscaledDeltaTime;
+            if (_hint != null)
+            {
+                if (!OnItsScreen(_hint) || !OnStation(_hint) || !Safe(_hint.Ready) || Safe(_hint.Done)) EndHint();
+                return;
+            }
+            if (_idleFor < IdleHintAfter) return;
+            foreach (Lesson l in TutorialScript.Lessons)
+            {
+                if (l.MinLevel > level || l.ClickToGo || !OnItsScreen(l) || !OnStation(l)) continue;
+                if (!Safe(l.Ready) || Safe(l.Done)) continue;
+                _hint = l;
+                _spot.ReserveFoot = l.OnScreen == ScreenId.Morning;
+                _spot.Show(() => Point(l), () => Radius(l), () => SafeSay(l), () => Reveals(l));
+                return;
+            }
+        }
+
+        private void EndHint()
+        {
+            if (_hint == null) return;
+            _hint = null;
+            _spot.Hide();
         }
 
         private void Begin(Lesson l)
         {
+            _hint = null;   // a new lesson takes the spotlight over
             _current = l;
             _notReadyFor = 0f;
             _shownFor = 0f;

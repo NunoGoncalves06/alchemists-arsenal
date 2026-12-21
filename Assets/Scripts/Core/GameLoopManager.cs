@@ -176,6 +176,7 @@ namespace AlchemistsArsenal.Core
             _morningRemaining = _morningBudget;
             MorningRemaining01 = 1f;
             if (st != null) st.morningLeft01 = 0f;
+            Data.LogStock.Morning(st, fighters, Data.Complexity.MaltingOn(Data.Complexity.Level(st)));
             SetPhase(GamePhase.Morning);
         }
 
@@ -229,10 +230,9 @@ namespace AlchemistsArsenal.Core
             if (Phase != GamePhase.Handoff) { Debug.LogWarning($"[Loop] BeginAfternoon from {Phase} ignored"); return; }
             if (_expeditionRoot != null) return; // re-entrancy guard (reviewer P6)
 
-            // Once, here — finished or not. Each fighter carries their OWN flask: the
-            // one handed to them at the Delivery bench, or, if the clock ran out first,
-            // their order as far as it got. A fighter nobody served goes out with the
-            // dregs (a null order is a Poor "Raw Sludge"). Each gets their own loadout
+            // Once, here. Each fighter carries only the flask handed to them at the
+            // Delivery bench; an unfinished one is never carried. A fighter without one
+            // goes out with Raw Sludge (a null order, Poor). Each gets their own loadout
             // instance, because the AI keeps a private ammo pool per controller.
             RunState party = SaveSystem.Instance != null ? SaveSystem.Instance.State : null;
             CraftingManager cm = CraftingManager.Instance;
@@ -241,7 +241,7 @@ namespace AlchemistsArsenal.Core
             if (PendingParty != null)
                 foreach (HeroRecord h in PendingParty) carried.Add(cm != null ? cm.CarriedBy(h.id) : null);
             // An order with no fighter behind it (the bootstrap demo, the sims) is the lead's.
-            if (cm != null && cm.Orders.Count > 0 && string.IsNullOrEmpty(cm.Orders[0].heroId))
+            if (cm != null && cm.Orders.Count > 0 && string.IsNullOrEmpty(cm.Orders[0].heroId) && cm.Orders[0].Finished)
             {
                 if (carried.Count == 0) carried.Add(cm.Orders[0]);
                 else if (carried[0] == null) carried[0] = cm.Orders[0];
@@ -364,8 +364,8 @@ namespace AlchemistsArsenal.Core
                     if (job == null || !job.accepted) continue;
                     anyJob = true;
                     first ??= job;
-                    ActiveOrder o = cm != null ? cm.OrderFor(job.heroId) : null;
-                    if (o == null && cm != null && string.IsNullOrEmpty(job.heroId)) o = cm.CurrentOrder;
+                    ActiveOrder o = cm != null ? cm.CarriedBy(job.heroId) : null;
+                    if (o == null && cm != null && string.IsNullOrEmpty(job.heroId) && cm.CurrentOrder != null && cm.CurrentOrder.Finished) o = cm.CurrentOrder;
                     PotionGrade g = o != null ? o.GetGrade() : PotionGrade.Poor;
                     if ((int)g > (int)worst) worst = g;   // PotionGrade counts down: Poor is 3
 

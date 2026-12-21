@@ -15,10 +15,12 @@ namespace AlchemistsArsenal.Crafting
     /// <summary>
     /// Bottling as a physical bench, in the same three moves as before.
     /// <list type="number">
-    /// <item><b>Pour.</b> Hold, and the ladle tips on its hinge (a
-    /// <see cref="HingeJoint2D"/> turned by torque). The steeper it tips, the faster
-    /// the brew runs off its lip as real droplets (<see cref="PourStream2D"/>) that
-    /// fall into a glass flask built from edge colliders. Let go and it rights itself.
+    /// <item><b>Pour.</b> The big screw press stands on its wall shelf. Drag its T-bar side
+    /// to side and the screw turns down on the pulp. The faster it turns, the faster the
+    /// brew runs out of the short spout and drips off its tip as real droplets
+    /// (<see cref="PourStream2D"/>) into the flask on the ledge beside it, built from edge
+    /// colliders; the pressed-out dregs go down the chute into the dregs pan. Too fast and
+    /// the pulp tears and lets dregs through the spout too.
     /// How full the flask is, is how many droplets are in it; the glass draws the
     /// brew they make as a level that rises with them, and hides each droplet once
     /// it is under the surface. Poured to the brim, what still comes runs over the
@@ -40,50 +42,46 @@ namespace AlchemistsArsenal.Crafting
         public enum Step { Pour, Seal, Label, Done }
 
         public const float BenchTopY = -1.9f;
-        /// <summary>The line to pour to — wider with the glass funnel in the neck.</summary>
-        public static float TargetLow => Funnel ? 0.74f : 0.78f;
-        public static float TargetHigh => Funnel ? 0.98f : 0.96f;
+        /// <summary>The line to pour to: wider with the self-turning screw, which presses at an even pace.</summary>
+        public static float TargetLow => SelfTurning ? 0.74f : 0.78f;
+        public static float TargetHigh => SelfTurning ? 0.98f : 0.96f;
 
-        public static bool Funnel =>
+        /// <summary>The self-turning screw (an upgrade): the press turns itself at an even pace and stops at the line.</summary>
+        public static bool SelfTurning =>
             SaveSystem.Instance != null && SaveSystem.Instance.State != null
-            && SaveSystem.Instance.State.HasUpgrade(UpgradeCatalog.GlassFunnel);
-        private const float FlaskScale = 1.5f, LadleScale = 1.4f;
-        /// <summary>How far the ladle tips about its bowl (degrees, anticlockwise tips the lip down).</summary>
-        private const float MaxTilt = 90f;
-        /// <summary>Tilt (0..1 of MaxTilt) at which the brew first reaches the lip.</summary>
-        private const float PourStart = 0.42f;
-        /// <summary>The bowl's pouring lip, in the ladle body's local units (pivot = middle of the rim).</summary>
-        private static readonly Vector2 LipLocal = new Vector2(-0.56f, 0.05f);
-
+            && SaveSystem.Instance.State.HasUpgrade(UpgradeCatalog.TurningScrew);
+        /// <summary>The flask stands on the press's ledge, its lip just under the spout's tip.</summary>
+        private const float FlaskScale = 0.34f;
+        /// <summary>The bench's sizes were set for a flask at 1.5: everything cut to the flask follows it.</summary>
+        private const float K = FlaskScale / 1.5f;
         /// <summary>A droplet's collider (world radius): small, so the stream falls cleanly through the neck.</summary>
-        private const float DropletRadius = 0.02f;
+        private const float DropletRadius = 0.012f;
         /// <summary>How big a droplet is drawn (world units across).</summary>
-        private const float DropletDraw = 0.2f;
+        private const float DropletDraw = 0.2f * K;
         /// <summary>
         /// The brew one droplet stands for, as the radius of a drop packed in a pile
         /// (circle packing ~0.82 in 2D). This, not the collider, sets how many
         /// droplets fill the flask to the line.
         /// </summary>
-        private const float DropletVolumeRadius = 0.09f;
+        private const float DropletVolumeRadius = 0.09f * K;
 
-        private const int OrderLiquid = 11, OrderDroplets = 12, OrderCork = 15, OrderGlass = 16;
+        private const int OrderDroplets = 12, OrderGlass = 16, OrderCork = OrderGlass + BottleView.CorkAbove;
 
         /// <summary>Cork rest height above the mouth while it waits.</summary>
-        private const float CorkRestAbove = 0.9f;
-        /// <summary>The cork's centre when seated, in flask art rows: it stands a little proud of the lip.</summary>
+        private const float CorkRestAbove = 0.3f;
+        /// <summary>The cork's centre when seated, in flask art rows: half of it is down in the neck, behind the lip.</summary>
         private const float CorkSeatRow = 3.2f;
 
         private PourStream2D _stream;
         private Transform _flask;
-        private Rigidbody2D _ladle, _cork;
-        private HingeJoint2D _hinge;
+        private Rigidbody2D _cork;
         private SliderJoint2D _slider;
-        private SpriteRenderer _liquidArt, _flaskLabel;
+        private SpriteRenderer _corkArt, _flaskLabel;
+        private BottleView _bottle;
         private Camera _cam;
 
-        // Hands on the bench: the ladle dragged down, the cork carried, a tag carried.
-        private Vector2 _pressAt, _corkCarryTo;
-        private float _dragTilt01;
+        // Hands on the bench: the press's bar turned, the cork carried, a tag carried.
+        private Vector2 _corkCarryTo;
         private BenchGauge _fillGauge;
 
         /// <summary>The glass, neck to foot, in world space (the tutorial keeps it lit during the pour).</summary>
@@ -104,8 +102,11 @@ namespace AlchemistsArsenal.Crafting
         private readonly List<(ElementType element, Transform t, Vector2 home)> _tags =
             new List<(ElementType, Transform, Vector2)>();
 
-        /// <summary>Where the cork waits for a hand, on the bench beside the flask.</summary>
-        public Vector2 CorkDishWorld => (Vector2)transform.position + new Vector2(3.1f, BenchTopY + 0.28f);
+        /// <summary>Where the cork waits for a hand, on the bench right of the press.</summary>
+        public Vector2 CorkDishWorld => _corkDishArt != null && _corkArt != null
+            ? (Vector2)_corkDishArt.bounds.center + new Vector2(0f, _corkArt.bounds.extents.y * 0.5f)   // dead centre of the dish, sitting in it
+            : (Vector2)transform.position + new Vector2(1.1f, BenchTopY + 0.28f * K);
+        private SpriteRenderer _corkDishArt;
 
         /// <summary>A tag on the rail, by element (for the playtest's drag).</summary>
         public Vector2 TagWorld(ElementType e)
@@ -128,7 +129,7 @@ namespace AlchemistsArsenal.Crafting
                 if (Order == null) return Working != null && Working.stage > BrewStage.Bottling ? "Sealed and labelled." : "Waiting for a brew from the cauldron.";
                 return Current switch
                 {
-                    Step.Pour => Funnel ? "The doser is measuring it out." : "Drag the ladle down to pour. Stop between the gold lines.",
+                    Step.Pour => SelfTurning ? "The screw is turning itself." : "Drag the press's T-bar side to side to turn the screw. Steady to the gold lines: too fast floods it and lets the dregs through.",
                     Step.Seal => CorkSeated ? "" : "Carry the cork to the neck and let go.",
                     Step.Label => "Drag the right label onto the flask.",
                     _ => "",
@@ -153,18 +154,20 @@ namespace AlchemistsArsenal.Crafting
         public int SealsLeft { get; private set; } = QualityBudget.SealAttempts;
         public float SealHalfWidth { get; private set; } = 0.09f;
 
-        /// <summary>Held by the HUD button or by pressing on the ladle itself.</summary>
+        /// <summary>Held by the playtest: a steady hand's torque on the screw.</summary>
         public bool PourHeld { get; set; }
 
         /// <summary>0..1+ : droplets in the glass over what fills it to the line.</summary>
         public float Fill01 { get; private set; }
         public int Spilled { get; private set; }
-        public float Tilt01 => _ladle != null ? Mathf.Clamp01(_ladle.rotation / MaxTilt) : 0f;
+        /// <summary>How fast the screw is turning, against the pace that runs the brew at full flow.</summary>
+        public float Turn01 => _turnSpeed / FullTurn;
 
         /// <summary>The top row (flask art pixels) the drawn brew reaches; <see cref="ShopArt.FlaskH"/> is empty.</summary>
         public int LiquidLevelRow => _level;
 
-        public Vector2 LadleWorld => _ladle != null ? _ladle.position : (Vector2)transform.position;
+        /// <summary>The middle of the press's T-bar, where a hand takes hold of it; it goes down with the screw.</summary>
+        public Vector2 HandleWorld => PressWorld(BarPx.x, BarPx.y - PressTravelPx * _pressed);
         public Vector2 FlaskMouthWorld => _flask != null ? FlaskLocalToWorld(ShopArt.FlaskCX, 3f) : (Vector2)transform.position;
 
         /// <summary>Where the cork is now, and where it sits when it is home in the neck.</summary>
@@ -178,7 +181,16 @@ namespace AlchemistsArsenal.Crafting
         /// The order on the bench — being bottled, or sealed and still showing until the
         /// next one waiting at Bottling is taken up (see <see cref="CraftingManager"/>).
         /// </summary>
-        public ActiveOrder Working { get; private set; }
+        private ActiveOrder _working;
+        public ActiveOrder Working
+        {
+            get
+            {
+                if (_working != null && CraftingManager.Instance != null && !CraftingManager.Instance.Holds(_working)) _working = null;   // replaced order
+                return _working;
+            }
+            private set => _working = value;
+        }
 
         /// <summary>The order the bench can still act on: <see cref="Working"/>, while it is at Bottling.</summary>
         private ActiveOrder Order => Working != null && Working.stage == BrewStage.Bottling ? Working : null;
@@ -187,7 +199,7 @@ namespace AlchemistsArsenal.Crafting
         private bool _sliding;
         private const float LingerSeconds = 2f;
 
-        /// <summary>Take up the next brewed order: a clean flask, the ladle back, the cork on its rest.</summary>
+        /// <summary>Take up the next brewed order: a clean flask, the press back down, the cork on its rest.</summary>
         private void BindNext()
         {
             var cm = CraftingManager.Instance;
@@ -196,13 +208,27 @@ namespace AlchemistsArsenal.Crafting
             if (next == null || next == Working) return;
             Working = next;
             ResetBench();
+            DressFlask(next.FighterId);
         }
+
+        /// <summary>The fighter's own flask and cork on the bench, closed and empty.</summary>
+        private void DressFlask(string fighterId)
+        {
+            if (_bottle == null) return;
+            _bottle.Show(fighterId);
+            _bottle.Graduate(RowAtFill, TargetLow, TargetHigh);
+            Sprite cork = ShopArt.Cork(FlaskStyles.Owner(fighterId));
+            if (_corkArt != null && cork != null) MaltShared.SetArt(_corkArt, cork);
+        }
+
+        /// <summary>How the flask on the bench is drawn (the playtest checks it is closed when nothing pours).</summary>
+        public BottleView Bottle => _bottle;
 
         private void Awake()
         {
             Instance = this;
             _insideGlass = InsideGlass;
-            _underSurface = p => p.y < _surfaceY + 0.02f && InsideGlass(p);
+            _underSurface = InsideGlass;   // the flask is solid: what is in it is drawn by its view
             _onBench = p => p.y < _benchY && Mathf.Abs(p.x - BulbCentre.x) > BulbRadius + 0.1f;
             _comingDownNeck = (p, v) => v.y < 0f && InNeck(p) && p.y < _surfaceY + 0.1f;
             _overLip = (p, v) =>
@@ -210,7 +236,7 @@ namespace AlchemistsArsenal.Crafting
                 float side = (_overSide++ & 1) == 0 ? 1f : -1f;
                 float outside = ((ShopArt.NeckX1 + 1f - ShopArt.NeckX0) * 0.5f + 1.8f) / ShopArt.PPU * FlaskScale;
                 Vector2 mouth = FlaskMouthWorld;
-                return (new Vector2(mouth.x + side * outside, mouth.y + 0.08f), new Vector2(side * 0.9f, 0.3f));
+                return (new Vector2(mouth.x + side * outside, mouth.y + 0.08f * K), new Vector2(side * 0.5f, 0.2f));
             };
         }
 
@@ -225,14 +251,14 @@ namespace AlchemistsArsenal.Crafting
             var plank = new GameObject("Plank");
             plank.transform.SetParent(transform, false);
             plank.transform.localPosition = new Vector3(0f, BenchTopY, 0f);
-            PixelArt.AddSprite(plank, ShopArt.Plank(), 2, 11.4f);
+            PixelArt.AddSprite(plank, ShopArt.Bench("bench_wood"), 2, Look.On ? 12.4f : 11.4f);
             var top = plank.AddComponent<EdgeCollider2D>();
             top.points = new[] { new Vector2(-6f, 0f), new Vector2(6f, 0f) };
             top.sharedMaterial = PhysicsMaterials.Wood;
             GameLayers.Assign(plank, GameLayers.ShopStatic);
 
-            BuildFlask(new Vector2(0.6f, BenchTopY));
-            if (Funnel) BuildDoser(); else BuildLadle();
+            BuildPress();
+            BuildFlask(PressLocal(FlaskOnLedgePx.x, FlaskOnLedgePx.y));
             BuildCork();
             BuildTags();
 
@@ -240,6 +266,12 @@ namespace AlchemistsArsenal.Crafting
             streamGo.transform.SetParent(transform, false);
             _stream = streamGo.AddComponent<PourStream2D>();
             _stream.Build(150, DropletRadius, DropletDraw, OrderDroplets);
+
+            var dregsGo = new GameObject("Dregs");
+            dregsGo.transform.SetParent(transform, false);
+            _dregs = dregsGo.AddComponent<PourStream2D>();
+            _dregs.Build(40, 0.02f, 0.07f, OrderDroplets);
+            _dregs.SetColor(new Color(0.25f, 0.17f, 0.11f));
 
             // What "full to the line" is: the bulb's area over what one droplet stands for.
             float bulbR = (ShopArt.FlaskBodyR - 1f) / ShopArt.PPU * FlaskScale;
@@ -261,13 +293,10 @@ namespace AlchemistsArsenal.Crafting
             _flask = go.transform;
             _flaskHome = local;
 
-            AddArt(go.transform, ShopArt.FlaskBack(), 10, "GlassBack", FlaskScale);
-            _liquidArt = AddArt(go.transform, ShopArt.FlaskLiquid(ShopArt.FlaskH), OrderLiquid, "Brew", FlaskScale);
-            AddArt(go.transform, ShopArt.FlaskFront(), OrderGlass, "GlassFront", FlaskScale);
-            // The line to pour to: ticks on the glass at the target band's two edges.
-            AddArt(go.transform, ShopArt.FlaskMarks(RowAtFill(TargetLow), RowAtFill(TargetHigh)), OrderGlass + 1, "Line", FlaskScale);
+            ShopArt.AddShadow(go.transform, new Vector2(0.05f, 0.05f) * K, 1.9f * K, OrderPress + 10, 0.18f);
+            _bottle = BottleView.Create(go.transform, FlaskScale, OrderGlass);
             // The label, once one is stuck on: a tag pressed flat on the bulb.
-            _flaskLabel = AddArt(go.transform, ShopArt.LabelTag(ElementType.Fire), OrderGlass + 2, "Label", 0.9f);
+            _flaskLabel = AddArt(go.transform, ShopArt.LabelTag(ElementType.Fire), OrderGlass + 6, "Label", TagScale);
             _flaskLabel.enabled = false;
 
             // The inside of the glass, lip to lip: down the neck, round the bulb, up the neck.
@@ -287,60 +316,178 @@ namespace AlchemistsArsenal.Crafting
             pts.Add(P(nr, 14f)); pts.Add(P(nr, 3f)); pts.Add(P(nr + 1.5f, 1f));
             var edge = go.AddComponent<EdgeCollider2D>();
             edge.points = pts.ToArray();
-            edge.edgeRadius = 0.04f;
+            edge.edgeRadius = 0.04f * K;
             edge.sharedMaterial = PhysicsMaterials.Glass;
             GameLayers.Assign(go, GameLayers.ShopStatic);
         }
 
-        private void BuildLadle()
+        // ---------------------------------------------------------------- the press
+
+        // The big wall screw press, on its own shelf at the left of the bench. Turn its T-bar and the screw drives the
+        // platen down on the pulp: the brew runs across the base board and out of the short spout at its right, dripping off its tip
+        // into the flask on the ledge; the pressed-out dregs go down the chute into the dregs pan. Steady fills to the
+        // line; turned too fast the pulp tears and dregs come through the spout. All its parts share one picture frame,
+        // its pivot at the spout's tip; places on it are given in its texture pixels from there (x right, y up).
+        private const float PressScale = 0.95f;           // 1.58 m of press and shelf, as tall as the bench view allows
+        private static readonly Vector2 PressAt = new Vector2(-0.1f, BenchTopY + 1.62f);   // the shelf's feet just clear the bench
+        private static readonly Vector2 FlaskOnLedgePx = new Vector2(7f, -115f);   // a little right of the tip: the drip runs off sideways
+        private static readonly Vector2 BarPx = new Vector2(-289f, 536f);         // the middle of the T-bar
+        private const float BarHalfPx = 180f;
+        private const float PressTravelPx = 53f;          // platen and screw, down over a full flask
+        private const float PulpFootPx = 31f, PulpTallPx = 124f;
+        private static readonly Vector2 ChuteEndPx = new Vector2(-552f, -18f);   // where the dregs drop off the chute
+        private const int OrderPress = 5;                 // the shelf; the press's other layers go up from it, all under the flask
+        /// <summary>Degrees a second: the pace that runs the brew at full flow, and the pace past which the pulp tears.</summary>
+        public const float FullTurn = 240f, DregsTurn = 340f;
+        private const float TurnPerDrag = 110f;           // degrees for a unit of the bar dragged sideways: a heavy screw, more arm for each turn
+        // Drops a second at the full pace: the flask brims after six full turns of the screw, so the gold band sits at about five.
+        private float DropsPerTurnSecond => Mathf.Max(1, _capacity) / (6f * 360f) * FullTurn;
+
+        private Transform _press, _screw, _platen, _pulp;
+        private SpriteRenderer _screwArt;
+        private PourStream2D _dregs;
+        private Rigidbody2D _screwBody;
+        private HingeJoint2D _screwHinge;
+        private float _screwAngle, _screwRot, _turnSpeed, _dragDegrees, _grabX, _pressed, _dregsDebt;
+
+        // The screw is a body on a hinge. Its damping is the old gather-and-lose rate of the heavy screw (12 a second),
+        // so a torque held for a pace settles at that pace; a weak motor held at zero is the thread's friction.
+        private const float ScrewInertia = 0.05f, ScrewDamping = 12f, FrictionPace = 2f;
+        private static float ScrewTorque(float degreesPerSecond) => ScrewInertia * ScrewDamping * degreesPerSecond * Mathf.Deg2Rad;
+
+        /// <summary>The press's screw: an unseen body pinned to the world at its axis by a hinge, turned by torque.</summary>
+        public static (Rigidbody2D body, HingeJoint2D hinge) BuildScrewBody(Transform parent, Vector2 local)
         {
-            // The bowl hangs just above and right of the mouth; tipped between ~40 and
-            // 90 degrees its lip stays over the neck.
-            Vector2 pivot = FlaskMouthWorld + new Vector2(0.3f, 1.1f);
-            var go = new GameObject("Ladle");
-            go.transform.SetParent(transform, false);
-            go.transform.position = pivot;
-            AddArt(go.transform, ShopArt.Ladle(), 18, "Art", LadleScale);
-
-            _ladle = go.AddComponent<Rigidbody2D>();
-            _ladle.gravityScale = 0f;
-            _ladle.mass = 1f;
-            _ladle.inertia = 0.35f;
-            _ladle.angularDamping = 4f;
-
-            // Pinned to the world at the bowl by a hinge; the tilt is a torque (see
-            // FixedUpdate), not a motor, so its direction does not depend on the joint's
-            // angle convention.
-            _hinge = go.AddComponent<HingeJoint2D>();
-            _hinge.autoConfigureConnectedAnchor = false;
-            _hinge.anchor = Vector2.zero;
-            _hinge.connectedAnchor = pivot;         // no connected body: pinned to the world
-            _hinge.useLimits = false;
-            _hinge.useMotor = false;
+            var go = new GameObject("ScrewBody");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = local;
+            var rb = go.AddComponent<Rigidbody2D>();
+            rb.gravityScale = 0f;
+            rb.useAutoMass = false;
+            rb.mass = 1f;
+            rb.inertia = ScrewInertia;
+            rb.angularDamping = ScrewDamping;
+            rb.sleepMode = RigidbodySleepMode2D.NeverSleep;
+            var hinge = go.AddComponent<HingeJoint2D>();
+            hinge.useMotor = true;
+            TurnScrew(rb, hinge, 0f, false);
+            return (rb, hinge);
         }
 
         /// <summary>
-        /// The auto doser (the Glass Funnel upgrade): a copper tank with a tap on a bracket
-        /// over the flask, in place of the ladle. It lets out a measured dose by itself.
+        /// One physics step of drive: a hand's torque for <paramref name="handPace"/> degrees a second, or the
+        /// self-turning screw's motor. Either way round reads as down: the speed is taken unsigned.
         /// </summary>
-        private void BuildDoser()
+        public static void TurnScrew(Rigidbody2D body, HingeJoint2D hinge, float handPace, bool selfTurning)
         {
-            var go = new GameObject("Doser");
+            hinge.motor = selfTurning
+                ? new JointMotor2D { motorSpeed = FullTurn * 0.85f, maxMotorTorque = ScrewTorque(FullTurn * 1.5f) }
+                : new JointMotor2D { motorSpeed = 0f, maxMotorTorque = ScrewTorque(FrictionPace) };
+            if (handPace > 0f) body.AddTorque(ScrewTorque(handPace));
+        }
+        private bool _turning;
+
+        /// <summary>Drops that came through as dregs: the screw turned faster than the pulp can hold.</summary>
+        public int Dregs { get; private set; }
+
+        private Vector2 SpoutWorld => _press != null ? (Vector2)_press.position : (Vector2)transform.position;
+
+        /// <summary>A place on the press, in its texture pixels from the spout's tip, in the bench's own space.</summary>
+        private static Vector2 PressLocal(float px, float py) => PressAt + new Vector2(px, py) * (PressScale / ShopArt.PressPpu);
+
+        /// <summary>What the pour's camera must keep in view, in the bench's space: both ends of the T-bar (raised and fully pressed), the flask's foot and its neck.</summary>
+        public static Vector2[] PourWorkLocal => new[]
+        {
+            PressLocal(BarPx.x - BarHalfPx, BarPx.y), PressLocal(BarPx.x + BarHalfPx, BarPx.y - PressTravelPx),
+            PressLocal(FlaskOnLedgePx.x, FlaskOnLedgePx.y), PressLocal(FlaskOnLedgePx.x, FlaskOnLedgePx.y) + new Vector2(0f, ShopArt.FlaskH / ShopArt.PPU * FlaskScale),
+        };
+        private Vector2 PressWorld(float px, float py) => (Vector2)transform.position + PressLocal(px, py);
+
+        private void BuildPress()
+        {
+            var go = new GameObject("Press");
             go.transform.SetParent(transform, false);
-            go.transform.position = DoserSpoutWorld;
-            SpriteRenderer body = AddArt(go.transform, ShopArt.Doser(), 18, "Art", LadleScale);
-            _doser = go.transform;
-            // The window: the potion's own colour, running down as the dose goes out. It
-            // sits where the body's recess is (rows 5 to 13 of 28, from the spout's tip).
-            _doserLevel = AddArt(body.transform, ShopArt.DoserLevel(), 19, "Level", 1f);
-            _doserLevel.transform.localPosition = new Vector3(0f, 14f / ShopArt.PPU, 0f);
+            go.transform.localPosition = PressAt;
+            _press = go.transform;
+            Sprite[] parts = ShopArt.Press(SelfTurning);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                Transform under = _press;
+                if (i == ShopArt.PressPulpLayer)
+                {
+                    // The pulp squashes from its foot as the platen comes down on it.
+                    _pulp = new GameObject("PulpFoot").transform;
+                    _pulp.SetParent(_press, false);
+                    _pulp.localPosition = new Vector3(0f, PulpFootPx * PressScale / ShopArt.PressPpu, 0f);
+                    under = _pulp;
+                }
+                SpriteRenderer sr = AddArt(under, parts[i], OrderPress + i, ShopArt.PressLayers[i], PressScale);
+                if (under == _pulp) sr.transform.localPosition = new Vector3(0f, -PulpFootPx * PressScale / ShopArt.PressPpu, 0f);
+                if (i == ShopArt.PressScrewLayer) _screwArt = sr;
+                if (i == ShopArt.PressPlatenLayer) _platen = sr.transform;
+            }
+            _screw = _screwArt.transform;
+            (_screwBody, _screwHinge) = BuildScrewBody(transform, PressLocal(BarPx.x, BarPx.y));
+            _screwRot = _screwBody.rotation;
+
+            // What stops a drop: the flask's ledge, and the dregs pan's floor and walls.
+            var catches = new GameObject("PressCatches");
+            catches.transform.SetParent(transform, false);
+            EdgeCollider2D Edge(params Vector2[] px)
+            {
+                var e = catches.AddComponent<EdgeCollider2D>();
+                var pts = new Vector2[px.Length];
+                for (int i = 0; i < px.Length; i++) pts[i] = PressLocal(px[i].x, px[i].y);
+                e.points = pts;
+                e.sharedMaterial = PhysicsMaterials.Wood;
+                return e;
+            }
+            Edge(new Vector2(-61f, -115f), new Vector2(63f, -115f));
+            Edge(new Vector2(-626f, -95f), new Vector2(-622f, -130f), new Vector2(-536f, -130f), new Vector2(-532f, -95f));
+            GameLayers.Assign(catches, GameLayers.ShopStatic);
+
+            // Two clean flasks wait on the bench at the right, under the labels.
+            for (int i = 0; i < 2; i++)
+            {
+                var spare = new GameObject("SpareFlask");
+                spare.transform.SetParent(transform, false);
+                spare.transform.localPosition = new Vector3(3.7f + i * 0.75f, BenchTopY, 0f);
+                AddArt(spare.transform, MaltArt.Filed("bottle_" + FlaskStyles.Fighters[i + 1], new Vector2(0.5f, 0f)), 6, "Art", FlaskScale);
+            }
         }
 
-        /// <summary>The doser's spout, just above the cork's resting height so the cork comes down under it.</summary>
-        private Vector2 DoserSpoutWorld => FlaskMouthWorld + new Vector2(0f, CorkRestAbove + 0.55f);
+        /// <summary>Each physics step: read how far and fast the screw body turned, then drive it by a hand's drag, the playtest's steady hand, or the self-turning screw's motor.</summary>
+        private void DriveScrew(float dt)
+        {
+            if (_screwBody == null) return;
+            _screwAngle += Mathf.Abs(Mathf.DeltaAngle(_screwRot, _screwBody.rotation));
+            _screwRot = _screwBody.rotation;
+            _turnSpeed = Mathf.Abs(_screwBody.angularVelocity);
+            bool dosing = Dosing;
+            float hand = dosing ? 0f
+                       : PourHeld && Attended && Current == Step.Pour && Order != null ? FullTurn * 0.85f
+                       : _dragDegrees / dt;
+            _dragDegrees = 0f;
+            TurnScrew(_screwBody, _screwHinge, hand, dosing);
+        }
 
-        /// <summary>Droplets for a flask of <paramref name="capacity"/> filled to the middle of the gold lines.</summary>
-        /// <summary>The flask stands in the green of its gauge (the playtest holds the doser to it).</summary>
+        /// <summary>
+        /// The T-bar turned to its frame, and the screw, platen and pulp as far down as the brew pressed out says.
+        /// Once the flask has gone the screw is wound back up, never jumping.
+        /// </summary>
+        private void DrawPress(float dt)
+        {
+            if (_press == null) return;
+            _screwArt.sprite = ShopArt.PressScrew(Mathf.FloorToInt(_screwAngle / 22.5f));
+            float pressed = _stream != null ? Mathf.Clamp01(_stream.Emitted / (float)Mathf.Max(1, _capacity)) : 0f;
+            _pressed = Mathf.MoveTowards(_pressed, pressed, dt * (pressed < _pressed ? 0.6f : 3f));
+            float down = -PressTravelPx * _pressed * PressScale / ShopArt.PressPpu;
+            _screw.localPosition = new Vector3(0f, down, 0f);
+            if (_platen != null) _platen.localPosition = new Vector3(0f, down, 0f);
+            if (_pulp != null) _pulp.localScale = new Vector3(1f, 1f - PressTravelPx * _pressed / PulpTallPx, 1f);
+        }
+
+        /// <summary>The flask stands in the green of its gauge (the playtest holds the self-turning screw to it).</summary>
         public bool FillInGreen
         {
             get
@@ -350,17 +497,12 @@ namespace AlchemistsArsenal.Crafting
             }
         }
 
+        /// <summary>Droplets for a flask of <paramref name="capacity"/> filled to the middle of the gold lines.</summary>
         public static int DoseFor(int capacity) => Mathf.RoundToInt(capacity * (TargetLow + TargetHigh) * 0.5f);
 
-        /// <summary>The doser is letting the brew out: a dose still to give.</summary>
-        private bool Dosing => _doser != null && Current == Step.Pour && Order != null && _stream != null
+        /// <summary>The self-turning screw is pressing: a dose still to give.</summary>
+        private bool Dosing => SelfTurning && _press != null && Current == Step.Pour && Order != null && _stream != null
                                && _stream.Emitted < DoseFor(_capacity);
-
-        private Transform _doser;
-        private SpriteRenderer _doserLevel;
-
-        /// <summary>The colour of the brew in the doser's window (clear without a doser).</summary>
-        public Color DoserLevelColor => _doserLevel != null ? _doserLevel.color : Color.clear;
 
         /// <summary>The colour the pour's droplets are drawn in.</summary>
         public Color StreamColor => _stream != null ? _stream.CurrentColor : Color.clear;
@@ -373,20 +515,19 @@ namespace AlchemistsArsenal.Crafting
             var go = new GameObject("Cork");
             go.transform.SetParent(transform, false);
             go.transform.position = rest;
-            // Between the glass's back and front: seated, the lip and the neck's glass
-            // edge draw over it, so it reads as in the neck rather than on top of it.
-            AddArt(go.transform, ShopArt.Cork(), OrderCork, "Art", 1.5f);
+            // Each flask has its own cork, cut to its mouth; the near lip is drawn over it as it goes in.
+            _corkArt = AddArt(go.transform, ShopArt.Cork(), OrderCork, "Art", FlaskScale);
 
             _cork = go.AddComponent<Rigidbody2D>();
             _cork.gravityScale = 0f;
             _cork.mass = 0.3f;
             _cork.freezeRotation = true;
             var col = go.AddComponent<BoxCollider2D>();
-            col.size = new Vector2(0.55f, 0.55f);
+            col.size = new Vector2(0.55f, 0.55f) * K;
             col.sharedMaterial = PhysicsMaterials.Cork;
 
             // The slider only keeps the cork on the neck's axis; the drive is a
-            // world-space force (DriveCork), like the ladle's torque, so nothing
+            // world-space force (DriveCork), so nothing
             // depends on the joint's sign conventions. A slider auto-configures its
             // angle by default, which overrode the 90 degrees set here and ran the
             // cork off sideways, up and to the right of the flask, on every seal.
@@ -402,18 +543,29 @@ namespace AlchemistsArsenal.Crafting
             go.SetActive(false);   // appears once the pour is done
         }
 
-        /// <summary>The label tags on their rail, left of the flask, and the dish the cork waits in.</summary>
+        /// <summary>The label tags on their rail on the wall over the bench, and the dish the cork waits in.</summary>
         private void BuildTags()
         {
             var dish = new GameObject("CorkDish");
             dish.transform.SetParent(transform, false);
-            dish.transform.position = CorkDishWorld + new Vector2(0f, -0.28f);
-            AddArt(dish.transform, ShopArt.CorkDish(), 3, "Art", 1.5f);
+            dish.transform.position = CorkDishWorld + new Vector2(0f, -0.28f * K);
+            SpriteRenderer dishArt = AddArt(dish.transform, ShopArt.CorkDish(), 3, "Art", FlaskScale * DishGrow);
+            if (dishArt.sprite != null) _corkDishArt = dishArt;
+            if (dishArt.sprite != null)
+            {
+                // A static bowl matching the picture: a floor and two sloping walls up to the rim.
+                Bounds b = dishArt.sprite.bounds;
+                float hw = b.extents.x * FlaskScale * DishGrow, h = b.size.y * FlaskScale * DishGrow;
+                var bowl = dish.AddComponent<EdgeCollider2D>();
+                bowl.points = new[] { new Vector2(-hw, 0.85f * h), new Vector2(-0.8f * hw, 0.2f * h), new Vector2(0.8f * hw, 0.2f * h), new Vector2(hw, 0.85f * h) };
+                bowl.sharedMaterial = PhysicsMaterials.Wood;
+                GameLayers.Assign(dish, GameLayers.ShopStatic);
+            }
 
             var rail = new GameObject("TagRail");
             rail.transform.SetParent(transform, false);
-            rail.transform.localPosition = new Vector3(-3.0f, 0.95f, 0f);
-            AddArt(rail.transform, ShopArt.TagRail(), 4, "Art", 1.1f);
+            rail.transform.localPosition = new Vector3(3.2f, 0.9f, 0f);
+            AddArt(rail.transform, ShopArt.TagRail(), 4, "Art", RailScale);
             _tagRail = rail.transform;
 
             var order = new[] { ElementType.Nature, ElementType.Fire, ElementType.Water, ElementType.Poison, ElementType.Arcane };
@@ -421,10 +573,76 @@ namespace AlchemistsArsenal.Crafting
             {
                 var tag = new GameObject("Tag_" + order[i]);
                 tag.transform.SetParent(rail.transform, false);
-                Vector2 home = (Vector2)rail.transform.position + new Vector2((-22f + i * 11f) / ShopArt.PPU * 1.1f, -0.1f);
+                Vector2 home = (Vector2)rail.transform.position + new Vector2((-22f + i * 11f) / ShopArt.PPU * RailScale, -0.08f);
                 tag.transform.position = home;
-                AddArt(tag.transform, ShopArt.LabelTag(order[i]), 20 + i, "Art", 1.0f);
+                Sprite paper = ShopArt.LabelTag(order[i]);
+                SpriteRenderer shadow = AddArt(tag.transform, paper, 19, "Shadow", TagScale);
+                shadow.color = new Color(0f, 0f, 0f, 0.3f);
                 _tags.Add((order[i], tag.transform, home));
+                _tagLook.Add(new TagLook { art = AddArt(tag.transform, paper, 20 + i, "Art", TagScale), shadow = shadow, shown = 1f });
+            }
+        }
+
+        // ---------------------------------------------------------------- the paper tags
+
+        private const float RailScale = 0.8f;
+        private const float DishGrow = 2f;   // the cork dish at twice its old diameter
+        /// <summary>A tag's size, on the rail and stuck on the flask alike.</summary>
+        private const float TagScale = 0.42f;
+        /// <summary>Where a hand takes a tag: the middle of the card, below the hole it hangs by.</summary>
+        private static readonly Vector2 TagGrip = new Vector2(0f, -0.15f);
+        private const float TagGripRadius = 0.25f;
+
+        /// <summary>How one tag on the rail is drawn: lifted under the pointer, tilted in the hand, its shadow under it.</summary>
+        private class TagLook { public SpriteRenderer art, shadow; public float lift, tilt, shown; }
+        private readonly List<TagLook> _tagLook = new List<TagLook>();
+        private Vector2 _pointerAt;
+        private float _labelSettle = 1f, _labelFromAngle;
+        private bool _labelByHand;
+        private Vector2 _labelFrom, _labelRest;
+
+        /// <summary>
+        /// Each frame: a tag under the pointer lifts off the wall (bigger, softer shadow), one in the
+        /// hand tilts and casts its shadow far, the rest hang still; a tag let go glides back to its
+        /// peg, and one used up is replaced by a fresh one fading in on the peg.
+        /// </summary>
+        private void AnimateTags(float dt)
+        {
+            bool choosing = Attended && Current == Step.Label && Order != null && _tagCarried < 0;
+            for (int i = 0; i < _tags.Count && i < _tagLook.Count; i++)
+            {
+                var (_, t, home) = _tags[i];
+                TagLook look = _tagLook[i];
+                if (t == null) continue;
+                bool carried = _tagCarried == i;
+                bool hover = choosing && Vector2.Distance(_pointerAt, (Vector2)t.position + TagGrip) < TagGripRadius;
+                look.lift = Mathf.MoveTowards(look.lift, carried ? 1f : hover ? 0.5f : 0f, dt * 6f);
+                look.tilt = Mathf.MoveTowards(look.tilt, carried ? 1f : 0f, dt * 5f);
+                look.shown = Mathf.MoveTowards(look.shown, 1f, dt * 1.5f);
+                if (!carried) t.position = Vector2.MoveTowards(t.position, home, dt * 9f);
+
+                float ease = Mathf.SmoothStep(0f, 1f, look.lift);
+                look.art.transform.localPosition = new Vector3(0f, 0.05f * ease, 0f);
+                look.art.transform.localRotation = Quaternion.Euler(0f, 0f, -12f * Mathf.SmoothStep(0f, 1f, look.tilt));
+                look.art.transform.localScale = Vector3.one * TagScale * (1f + 0.07f * ease);
+                look.art.sortingOrder = carried ? OrderCork + 10 : 20 + i;
+                look.art.color = new Color(1f, 1f, 1f, look.shown);
+                look.shadow.transform.localPosition = new Vector3(0.02f + 0.05f * ease, -0.025f - 0.07f * ease, 0f);
+                look.shadow.transform.localRotation = look.art.transform.localRotation;
+                look.shadow.transform.localScale = look.art.transform.localScale * (1f + 0.04f * ease);
+                look.shadow.sortingOrder = carried ? OrderCork + 9 : 19;
+                look.shadow.color = new Color(0f, 0f, 0f, (0.3f - 0.1f * ease) * look.shown);
+            }
+
+            // The label on the flask settles flat from where it was let go.
+            if (_flaskLabel != null && _flaskLabel.enabled && _labelSettle < 1f)
+            {
+                _labelSettle = Mathf.MoveTowards(_labelSettle, 1f, dt * 4f);
+                float k = 1f - (1f - _labelSettle) * (1f - _labelSettle);   // eases out
+                Transform lt = _flaskLabel.transform;
+                lt.localPosition = Vector2.Lerp(_labelFrom, _labelRest, k);
+                lt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(_labelFromAngle, 0f, k));
+                lt.localScale = Vector3.one * TagScale * Mathf.Lerp(1.07f, 1f, k);
             }
         }
 
@@ -459,8 +677,26 @@ namespace AlchemistsArsenal.Crafting
             float slide = SlideProgress01;
             if (slide <= 0f) return;
             if (!_sliding) { _sliding = true; if (_stream != null) _stream.ResetAll(); }   // the brew goes with the glass
-            _flask.localPosition = _flaskHome + new Vector2(6.5f * slide, 0f);
-            if (_cork != null && _cork.gameObject.activeSelf) _cork.position = CorkSeatWorld;
+            // Down off the ledge onto the bench, and along it toward Delivery.
+            float down = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(slide * 3f));
+            _flask.localPosition = _flaskHome + new Vector2(6.5f * slide, (BenchTopY - _flaskHome.y) * down);
+            if (_cork != null && _cork.gameObject.activeSelf) _cork.position = _cork.transform.position = CorkSeatWorld;   // both: the body alone trails the flask by a physics step
+        }
+
+        private float _shown = 1f;
+
+        /// <summary>The wider view of the new looks still sees the far end of the bench, so the flask fades as it goes.</summary>
+        private void Fade(float shown)
+        {
+            if (shown >= 1f && _shown >= 1f) return;
+            _shown = shown;
+            void Tint(Transform under)
+            {
+                foreach (SpriteRenderer sr in under.GetComponentsInChildren<SpriteRenderer>(true))
+                { Color c = sr.color; c.a = shown; sr.color = c; }
+            }
+            Tint(_flask);
+            if (_cork != null) Tint(_cork.transform);
         }
 
         /// <summary>0..1 through the slide off the bench; 0 until the sealed flask starts to go.</summary>
@@ -486,16 +722,18 @@ namespace AlchemistsArsenal.Crafting
             Spilled = 0;
             _pourScored = false;
             PourHeld = false;
-            _dragTilt01 = 0f;
+            _turning = false;
+            _turnSpeed = _dragDegrees = 0f;
+            if (_screwBody != null) _screwBody.angularVelocity = 0f;
+            Dregs = 0;
             _corkCarried = false;
             _tagCarried = -1;
             if (_flaskLabel != null) _flaskLabel.enabled = false;
-            if (_doserLevel != null) _doserLevel.transform.localScale = Vector3.one;
-            foreach (var t in _tags) if (t.t != null) t.t.position = t.home;
             if (_tagRail != null) _tagRail.gameObject.SetActive(Complexity.LabelsOn(Complexity.Level()));
             if (_stream != null) _stream.ResetAll();
+            if (_dregs != null) _dregs.ResetAll();   // the last flask's dregs lie out of sight in the pan
+            _dregsDebt = 0f;
             ResetCork(active: false);
-            if (_ladle != null) { _ladle.gameObject.SetActive(true); _ladle.rotation = 0f; _ladle.angularVelocity = 0f; }
             SetLevel(ShopArt.FlaskH);
             Changed?.Invoke();
         }
@@ -551,23 +789,13 @@ namespace AlchemistsArsenal.Crafting
                 if (_stream != null) _stream.SetColor(_brewColor);
             }
 
-            if (Attended && order != null && !(Funnel && Current == Step.Pour)) Hands(order);
-            else { _pointerPour = false; _dragTilt01 = 0f; DropCarried(); }
+            if (Attended && order != null && !(SelfTurning && Current == Step.Pour)) Hands(order);
+            else { _turning = false; DropCarried(); }
 
             DrawBrew();
-            DrawDoser();
+            DrawPress(Time.deltaTime);
             DrawFillGauge();
-        }
-
-        /// <summary>The doser's window shows the potion's colour and how much of the dose is left to give.</summary>
-        private void DrawDoser()
-        {
-            if (_doserLevel == null) return;
-            _doserLevel.enabled = Working != null;   // an empty recess until a brew is in the flask's queue
-            _doserLevel.color = _brewColor;
-            if (Current != Step.Pour || _stream == null) return;
-            float left = 1f - _stream.Emitted / (float)Mathf.Max(1, DoseFor(_capacity));
-            _doserLevel.transform.localScale = new Vector3(1f, Mathf.Clamp01(left), 1f);
+            AnimateTags(Time.deltaTime);
         }
 
         /// <summary>
@@ -580,9 +808,10 @@ namespace AlchemistsArsenal.Crafting
             if (_fillGauge == null)
             {
                 if (!show) return;
+                // Taller than the small flask, so it reads from across the bench.
                 Rect glass = FlaskWorldRect;
-                _fillGauge = BenchGauge.Create(transform, new Vector2(glass.xMax + 0.45f, glass.center.y - 0.2f),
-                    glass.height * 0.8f, true, OrderGlass + 4, fillMode: true, name: "FillGauge");
+                _fillGauge = BenchGauge.Create(transform, new Vector2(glass.xMax + 0.4f, glass.yMin + 1.1f),
+                    2f, true, OrderGlass + 4, fillMode: true, name: "FillGauge");
                 _fillGauge.SetBand(TargetLow, TargetHigh);
             }
             _fillGauge.SetVisible(show);
@@ -596,25 +825,30 @@ namespace AlchemistsArsenal.Crafting
             _fillGauge.SetText(f >= TargetLow && f <= TargetHigh ? "stop!" : $"{Mathf.RoundToInt(f * 100f)}%");
         }
 
-        private bool _pointerPour;
-
         /// <summary>
         /// Everything the player does here, done with the pointer on the bench:
-        /// drag the ladle down to tip it (further down, faster pour), carry the cork to
+        /// drag the press's bar sideways to turn its screw (faster, faster flow), carry the cork to
         /// the neck, carry a label tag onto the glass.
         /// </summary>
         private void Hands(ActiveOrder order)
         {
             Vector2 p = Pointer.World(_cam);
+            _pointerAt = p;
             bool press = Pointer.PressedThisFrame && !Pointer.OverUI;
             bool held = Pointer.Held;
 
             if (Current == Step.Pour)
             {
-                bool onLadle = Vector2.Distance(p, LadleWorld + new Vector2(0.6f, 0f)) < 1.3f;
-                if (press && onLadle) { _pointerPour = true; _pressAt = p; }
-                if (_pointerPour && held) _dragTilt01 = Mathf.Clamp01((_pressAt.y - p.y) / 1.3f + 0.15f);
-                if (!held) { _pointerPour = false; _dragTilt01 = 0f; }
+                Vector2 bar = HandleWorld;
+                bool onBar = Mathf.Abs(p.x - bar.x) < BarHalfPx * PressScale / ShopArt.PressPpu + 0.2f && Mathf.Abs(p.y - bar.y) < 0.35f;
+                if (press && onBar) { _turning = true; _grabX = p.x; }
+                if (_turning && held)
+                {
+                    // Pushed round either way, the bar turns the screw on down: a ratchet, so it never backs off.
+                    _dragDegrees += Mathf.Abs(p.x - _grabX) * TurnPerDrag;
+                    _grabX = p.x;
+                }
+                if (!held) _turning = false;
                 return;
             }
 
@@ -634,16 +868,29 @@ namespace AlchemistsArsenal.Crafting
             {
                 if (press)
                     for (int i = 0; i < _tags.Count; i++)
-                        if (_tags[i].t != null && Vector2.Distance(p, (Vector2)_tags[i].t.position + new Vector2(0f, -0.3f)) < 0.36f)
+                        if (_tags[i].t != null && Vector2.Distance(p, (Vector2)_tags[i].t.position + TagGrip) < TagGripRadius)
                         { _tagCarried = i; break; }
-                if (_tagCarried >= 0 && held) _tags[_tagCarried].t.position = p + new Vector2(0f, 0.3f);
+                if (_tagCarried >= 0 && held) _tags[_tagCarried].t.position = p - TagGrip;
                 if (_tagCarried >= 0 && !held)
                 {
-                    var tag = _tags[_tagCarried];
+                    int i = _tagCarried;
+                    var tag = _tags[i];
                     _tagCarried = -1;
-                    tag.t.position = tag.home;
-                    if (Vector2.Distance(p, BulbCentre) < BulbRadius + 0.55f) ApplyLabel(tag.element);
-                    else AudioManager.Play(Sfx.Deny);
+                    if (Vector2.Distance(p, BulbCentre) < BulbRadius + 0.55f)
+                    {
+                        // The tag in the hand becomes the label: it settles onto the glass from where it was let go,
+                        // and a fresh one fades in on the peg.
+                        _labelFrom = _flask.InverseTransformPoint(tag.t.position);
+                        _labelByHand = true;
+                        ApplyLabel(tag.element);
+                        if (Labelled)
+                        {
+                            tag.t.position = tag.home;
+                            _tagLook[i].shown = 0f;
+                            _tagLook[i].lift = _tagLook[i].tilt = 0f;
+                        }
+                    }
+                    else AudioManager.Play(Sfx.Deny);   // it glides back to its peg
                 }
             }
         }
@@ -652,7 +899,7 @@ namespace AlchemistsArsenal.Crafting
         private void DropCarried()
         {
             if (_corkCarried && _cork != null) { _corkCarried = false; ParkCork(CorkDishWorld); }
-            if (_tagCarried >= 0) { var t = _tags[_tagCarried]; _tagCarried = -1; if (t.t != null) t.t.position = t.home; }
+            _tagCarried = -1;   // a tag in the hand glides back to its peg
         }
 
         /// <summary>
@@ -670,11 +917,8 @@ namespace AlchemistsArsenal.Crafting
             SealWith(dx / 0.6f * 0.25f);
         }
 
-        /// <summary>A pour from the bench: held (the playtest, the old button) or the ladle dragged down.</summary>
-        private bool Pouring => Attended && Current == Step.Pour && Order != null && (PourHeld || (_pointerPour && _dragTilt01 > 0.05f));
-
-        /// <summary>How far to tip: all the way when held, or as far as the drag has pulled the ladle.</summary>
-        private float PourTarget01 => PourHeld ? 1f : _dragTilt01;
+        /// <summary>A pour from the bench: held (the playtest) or the screw being turned by hand.</summary>
+        private bool Pouring => Attended && Current == Step.Pour && Order != null && (PourHeld || _turning);
 
         /// <summary>
         /// The brew in the glass: a level that stands for the droplets in it, in the
@@ -682,21 +926,30 @@ namespace AlchemistsArsenal.Crafting
         /// It used to be the droplets alone, and with their colliders shrunk to a fifth
         /// of their size (see <see cref="PourStream2D"/>) a full flask was a thin film.
         /// </summary>
+        private float FlaskMouthLocalX => _flaskHome.x;
+
         private void DrawBrew()
         {
-            if (_liquidArt == null || _flask == null) return;
+            if (_bottle == null || _flask == null) return;
             SetLevel(RowAtFill(Fill01));
-            _liquidArt.color = _brewColor;
+            bool running = Current == Step.Pour && _stream != null && _stream.Emitted > 0 && _sinceLastDrop < 0.5f;
+            bool engaged = Current == Step.Pour && Order != null && (Pouring || Dosing || (_stream != null && _stream.Emitted > 0));
+            _bottle.LipOverCork = _cork != null && _cork.gameObject.activeSelf && !_corkFree;   // in a hand it passes in front
+            _bottle.Draw(_level, _brewColor, engaged, running, Time.deltaTime);
+            if (Look.On)
+            {
+                // After the view, which sets its own colours: solid until it is nearly off, and the next clean
+                // flask fades in on the ledge rather than popping up there.
+                float shown = Mathf.InverseLerp(1f, 0.85f, SlideProgress01);
+                Fade(shown > _shown ? Mathf.MoveTowards(_shown, shown, Time.deltaTime * 2.5f) : shown);
+            }
             _surfaceY = FlaskLocalToWorld(ShopArt.FlaskCX, _level).y;
             if (_stream != null) _stream.SetHidden(_underSurface);
         }
 
         private void SetLevel(int level)
         {
-            if (_liquidArt == null || (level == _level && _liquidArt.sprite != null)) return;
             _level = level;
-            _liquidArt.sprite = ShopArt.FlaskLiquid(level);
-            _liquidArt.sharedMaterial = SpriteMaterials.For(_liquidArt.sprite);
         }
 
         private Vector2 BulbCentre => FlaskLocalToWorld(ShopArt.FlaskCX, ShopArt.FlaskBodyCY);
@@ -720,35 +973,29 @@ namespace AlchemistsArsenal.Crafting
         {
             _impulses.Flush();
             float dt = Time.fixedDeltaTime;
-            // Tip the ladle with a spring-damper torque toward the held / resting angle.
-            if (_ladle != null)
-            {
-                bool pouring = Pouring;
-                float target = pouring ? MaxTilt * PourTarget01 : 0f;
-                // Critically damped in radians (torque = I * alpha, kd = 2 sqrt(kp)).
-                // Tipping is steady (the error is capped); letting go rights it fast,
-                // so the flow stops close to when you release.
-                float kp = pouring ? 40f : 160f;
-                float cap = pouring ? 35f : 90f;
-                float err = Mathf.Clamp(Mathf.DeltaAngle(_ladle.rotation, target), -cap, cap) * Mathf.Deg2Rad;
-                float w = _ladle.angularVelocity * Mathf.Deg2Rad;
-                _ladle.AddTorque((kp * err - 2f * Mathf.Sqrt(kp) * w) * _ladle.inertia, ForceMode2D.Force);
-            }
+            DriveScrew(dt);
 
-            // The brew runs off the lip once it is tipped far enough to reach it, and
-            // faster the steeper the tilt. Below ~27 degrees nothing comes out (and the
-            // lip would still be outside the neck).
-            float tilt = Tilt01;
+            // The pressed brew runs down the spout as fast as the screw is turned. Past the pace the pulp
+            // can hold it tears, and what comes through is dregs.
             bool dosing = Dosing;
-            if (dosing || (Current == Step.Pour && tilt > PourStart && Order != null))
+            if (Current == Step.Pour && Order != null && _press != null && _turnSpeed > 20f)
             {
-                _emitDebt += dt * (dosing ? 36f : Mathf.Lerp(8f, 36f, Mathf.InverseLerp(PourStart, 1f, tilt)));
-                Vector2 lip = dosing ? DoserSpoutWorld : (Vector2)_ladle.transform.TransformPoint(LipLocal);
+                _emitDebt += dt * DropsPerTurnSecond * Mathf.Min(_turnSpeed / FullTurn, 1.6f);
+                bool tearing = _turnSpeed > DregsTurn;
                 while (_emitDebt >= 1f && (!dosing || Dosing))
                 {
                     _emitDebt -= 1f;
                     float j = ((_stream.Emitted * 37) % 11) / 11f - 0.5f;   // deterministic scatter
-                    _stream.Emit(lip + new Vector2(j * 0.06f, -0.05f), new Vector2(j * 0.2f, -0.6f));
+                    // Off the spout's tip still running sideways, then down into the neck.
+                    if (_stream.Emit(SpoutWorld + new Vector2(0.01f + j * 0.01f, -0.015f), new Vector2(0.25f + j * 0.08f, -0.1f), tearing ? 0.35f : 1f) && tearing) Dregs++;
+                }
+                // The pressed-out solids leave the pan by the chute and drop into the dregs pan.
+                _dregsDebt += dt * 1.5f * Mathf.Min(_turnSpeed / FullTurn, 1.6f);
+                if (_dregsDebt >= 1f && _dregs != null)
+                {
+                    _dregsDebt -= 1f;
+                    float j = ((_dregs.Emitted * 29) % 7) / 7f - 0.5f;
+                    _dregs.Emit(PressWorld(ChuteEndPx.x, ChuteEndPx.y), new Vector2(-0.3f + j * 0.1f, -0.2f));
                 }
                 _sinceLastDrop = 0f;
             }
@@ -757,13 +1004,13 @@ namespace AlchemistsArsenal.Crafting
             MeasureFill();
             if (Current == Step.Pour) Overtop();
 
-            // Scored once the ladle is back up and the flask has stopped moving, or
+            // Scored once the screw has stopped and the flask has stopped moving, or
             // at the latest a few seconds after the last drop: a brimful flask keeps
             // sending drops over the lip, and a drop that misses the bench falls for
             // ever, and either used to keep the pour open for good (the send stayed
             // locked with no way on).
             if (Current == Step.Pour && !_pourScored && !Pouring && _stream != null && _stream.Emitted > 0
-                && tilt < 0.1f && _sinceLastDrop > 0.6f && (_stream.Settled(0.6f) || _sinceLastDrop > 2.5f))
+                && _turnSpeed < 15f && _sinceLastDrop > 0.6f && (_stream.Settled(0.6f) || _sinceLastDrop > 2.5f))
                 ScorePour();
 
             if (_corkCarried && _cork != null) _cork.MovePosition(_corkCarryTo);
@@ -776,7 +1023,7 @@ namespace AlchemistsArsenal.Crafting
             // slide, and counting them again read an empty flask for one that was full.
             if (_stream == null || _flask == null || Current != Step.Pour) return;
             Fill01 = _stream.Count(_insideGlass) / (float)Mathf.Max(1, _capacity);
-            _benchY = transform.position.y + BenchTopY + 0.35f;
+            _benchY = FlaskLocalToWorld(ShopArt.FlaskCX, ShopArt.FlaskH).y + 0.05f;   // off the ledge or below it
             Spilled = _stream.Count(_onBench);
         }
 
@@ -791,6 +1038,9 @@ namespace AlchemistsArsenal.Crafting
             _stream.Redirect(_comingDownNeck, _overLip);
         }
 
+        /// <summary>A few dark drops pass for sediment; more than this and the measure is spoiled.</summary>
+        public const int DregsAllowed = 4;
+
         private void ScorePour()
         {
             _pourScored = true;
@@ -802,6 +1052,11 @@ namespace AlchemistsArsenal.Crafting
             if (fill > 1f || Spilled > 8)
             {
                 order.ApplyDeduction(QualityBudget.PourOverflow, "Bottling", "Overfilled — brew all over the bench");
+                AudioManager.Play(Sfx.Deny);
+            }
+            else if (Dregs >= DregsAllowed)
+            {
+                order.ApplyDeduction(QualityBudget.PourDregs, "Bottling", $"Pressed too fast: dregs in the flask ({Dregs} drops)");
                 AudioManager.Play(Sfx.Deny);
             }
             else if (fill >= TargetLow && fill <= TargetHigh)
@@ -820,8 +1075,6 @@ namespace AlchemistsArsenal.Crafting
             }
 
             Current = Step.Seal;
-            // The ladle is put away so the cork can come down on the neck.
-            if (_ladle != null) _ladle.gameObject.SetActive(false);
             ResetCork(active: true);   // into its dish, for a hand to carry to the neck
             Changed?.Invoke();
         }
@@ -896,7 +1149,7 @@ namespace AlchemistsArsenal.Crafting
             Vector2 seat = CorkSeatWorld;
             float targetY;
             if (_corkTarget == CorkTarget.Seat) targetY = seat.y;
-            else if (_corkDip > 0f) { targetY = FlaskMouthWorld.y + 0.34f; _corkDip -= dt; }
+            else if (_corkDip > 0f) { targetY = FlaskMouthWorld.y + 0.34f * K; _corkDip -= dt; }
             else targetY = CorkRestWorld.y;
 
             const float kp = 420f;
@@ -941,9 +1194,16 @@ namespace AlchemistsArsenal.Crafting
             {
                 _flaskLabel.sprite = ShopArt.LabelTag(element);
                 _flaskLabel.sharedMaterial = SpriteMaterials.For(_flaskLabel.sprite);
-                _flaskLabel.transform.position = BulbCentre + new Vector2(0f, 0.35f);
+                _labelRest = _flask.InverseTransformPoint(BulbCentre + new Vector2(0f, 0.2f));
+                _labelFromAngle = _labelByHand ? -12f : 0f;   // the tilt it had in the hand
+                if (!_labelByHand) _labelFrom = _labelRest + new Vector2(0f, 0.1f);   // put on without a hand: a short drop
+                _labelByHand = false;
+                _labelSettle = 0f;
+                _flaskLabel.transform.localPosition = _labelFrom;
+                _flaskLabel.transform.localRotation = Quaternion.Euler(0f, 0f, _labelFromAngle);
                 _flaskLabel.enabled = true;
             }
+            if (_bottle != null) _bottle.Band(PixelArt.Element(element));
             Current = Step.Done;
             if (CraftingManager.Instance != null) CraftingManager.Instance.Advance(order);
             _lingerUntil = Time.time + LingerSeconds;   // the sealed flask stays up for a moment

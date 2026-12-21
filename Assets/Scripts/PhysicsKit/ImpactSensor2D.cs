@@ -38,6 +38,19 @@ namespace AlchemistsArsenal.PhysicsKit
 
         public event Action<ImpactSensor2D, Impact> OnImpact;
 
+        // Thin loose things (a leaf) already brake a fast body in the step that reports their touch,
+        // so the fall is also read from just before it.
+        private Rigidbody2D _rb;
+        private float _fall, _fallBefore;
+
+        private void Awake() => _rb = GetComponent<Rigidbody2D>();
+
+        private void FixedUpdate()
+        {
+            _fallBefore = _fall;
+            _fall = _rb != null ? Mathf.Max(0f, -_rb.linearVelocity.y) : 0f;
+        }
+
         public void Configure(int acceptLayers, float minimumSpeed)
         {
             layerMask = acceptLayers;
@@ -57,9 +70,10 @@ namespace AlchemistsArsenal.PhysicsKit
                 speed = Mathf.Max(speed, Mathf.Abs(Vector2.Dot(c.relativeVelocity, _contacts[i].normal)));
             }
             if (n == 0) speed = c.relativeVelocity.magnitude;
-            if (speed < minSpeed) return;
+            float vertical = Mathf.Max(Mathf.Abs(c.relativeVelocity.y), _fall, _fallBefore);
+            if (Mathf.Max(speed, vertical) < minSpeed) return;   // a leaf has often taken the speed out of the contact already
 
-            OnImpact?.Invoke(this, new Impact(speed, impulse, point, c.collider, Mathf.Abs(c.relativeVelocity.y)));
+            OnImpact?.Invoke(this, new Impact(speed, impulse, point, c.collider, vertical));
         }
     }
 }

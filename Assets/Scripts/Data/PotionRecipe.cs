@@ -66,38 +66,38 @@ namespace AlchemistsArsenal.Data
         {
             new[]   // Fire
             {
-                R(ElementType.Fire, "Ember Tonic", "Two ember roots, crushed together while they're still warm.", ElementType.Fire, ElementType.Fire),
-                R(ElementType.Fire, "Fireblood", "Crush ember root twice over, then fold bark through it to hold the heat.", ElementType.Fire, ElementType.Fire, ElementType.Nature),
-                R(ElementType.Fire, "Cinderheart", "Fireblood with a pinch of star anise, so it burns longer.", ElementType.Fire, ElementType.Fire, ElementType.Nature, ElementType.Arcane),
-                R(ElementType.Fire, "Wildfire", "Three roots, bark to bind, anise to wake it. Stand back.", ElementType.Fire, ElementType.Fire, ElementType.Fire, ElementType.Nature, ElementType.Arcane),
+                R(ElementType.Fire, "Ember Tonic", "Two ember leaves, crushed together while they're still warm.", ElementType.Fire, ElementType.Fire),
+                R(ElementType.Fire, "Fireblood", "Crush ember leaf twice over, then fold oak leaf through it to hold the heat.", ElementType.Fire, ElementType.Fire, ElementType.Nature),
+                R(ElementType.Fire, "Cinderheart", "Fireblood with one star leaf, so it burns longer.", ElementType.Fire, ElementType.Fire, ElementType.Nature, ElementType.Arcane),
+                R(ElementType.Fire, "Wildfire", "Three ember leaves, oak to bind, star leaf to wake it. Stand back.", ElementType.Fire, ElementType.Fire, ElementType.Fire, ElementType.Nature, ElementType.Arcane),
             },
             new[]   // Water
             {
-                R(ElementType.Water, "Dewdrop", "Two frost lilies and nothing else.", ElementType.Water, ElementType.Water),
+                R(ElementType.Water, "Dewdrop", "Two frost lily leaves and nothing else.", ElementType.Water, ElementType.Water),
                 R(ElementType.Water, "Tidevial", "Two measures of frost lily, bound with green so it does not separate.", ElementType.Water, ElementType.Water, ElementType.Nature),
-                R(ElementType.Water, "Rimewater", "Tidevial sharpened with anise until it frosts the glass.", ElementType.Water, ElementType.Water, ElementType.Nature, ElementType.Arcane),
-                R(ElementType.Water, "Deep Tide", "Three lilies, green to bind, a drop of venom to make it bite.", ElementType.Water, ElementType.Water, ElementType.Water, ElementType.Nature, ElementType.Poison),
+                R(ElementType.Water, "Rimewater", "Tidevial sharpened with star leaf until it frosts the flask.", ElementType.Water, ElementType.Water, ElementType.Nature, ElementType.Arcane),
+                R(ElementType.Water, "Deep Tide", "Three lily leaves, green to bind, a bog leaf to make it bite.", ElementType.Water, ElementType.Water, ElementType.Water, ElementType.Nature, ElementType.Poison),
             },
             new[]   // Nature
             {
-                R(ElementType.Nature, "Sap Tonic", "Bark and moss, crushed wet.", ElementType.Nature, ElementType.Nature),
-                R(ElementType.Nature, "Greenblood", "Bark and moss doubled, cut with water so it pours.", ElementType.Nature, ElementType.Nature, ElementType.Water),
-                R(ElementType.Nature, "Thornbrew", "Greenblood with anise, so the thorns grow in the flask.", ElementType.Nature, ElementType.Nature, ElementType.Water, ElementType.Arcane),
-                R(ElementType.Nature, "Old Growth", "Three barks, water to carry them, anise to wake the roots.", ElementType.Nature, ElementType.Nature, ElementType.Nature, ElementType.Water, ElementType.Arcane),
+                R(ElementType.Nature, "Sap Tonic", "Oak leaf and moss leaf, crushed together.", ElementType.Nature, ElementType.Nature),
+                R(ElementType.Nature, "Greenblood", "Two green leaves, cut with frost lily so it pours.", ElementType.Nature, ElementType.Nature, ElementType.Water),
+                R(ElementType.Nature, "Thornbrew", "Greenblood with star leaf, so the thorns grow in the flask.", ElementType.Nature, ElementType.Nature, ElementType.Water, ElementType.Arcane),
+                R(ElementType.Nature, "Old Growth", "Three green leaves, lily to carry them, star leaf to wake them.", ElementType.Nature, ElementType.Nature, ElementType.Nature, ElementType.Water, ElementType.Arcane),
             },
             new[]   // Poison
             {
-                R(ElementType.Poison, "Bogwater", "Two bog spores, left to sour.", ElementType.Poison, ElementType.Poison),
-                R(ElementType.Poison, "Blackdraught", "Bog spore twice, woken with a pinch of star anise.", ElementType.Poison, ElementType.Poison, ElementType.Arcane),
+                R(ElementType.Poison, "Bogwater", "Two bog leaves, left to sour.", ElementType.Poison, ElementType.Poison),
+                R(ElementType.Poison, "Blackdraught", "Bog leaf twice, woken with one star leaf.", ElementType.Poison, ElementType.Poison, ElementType.Arcane),
                 R(ElementType.Poison, "Nightshade", "Blackdraught thinned with frost lily so it spreads.", ElementType.Poison, ElementType.Poison, ElementType.Arcane, ElementType.Water),
-                R(ElementType.Poison, "Plaguebloom", "Three spores, anise to wake them, lily to carry the cloud.", ElementType.Poison, ElementType.Poison, ElementType.Poison, ElementType.Arcane, ElementType.Water),
+                R(ElementType.Poison, "Plaguebloom", "Three bog leaves, star leaf to wake them, lily to carry the cloud.", ElementType.Poison, ElementType.Poison, ElementType.Poison, ElementType.Arcane, ElementType.Water),
             },
             new[]   // Arcane
             {
-                R(ElementType.Arcane, "Glimmer", "Two hexblooms, stirred until they hum.", ElementType.Arcane, ElementType.Arcane),
-                R(ElementType.Arcane, "Hexdraught", "Hexbloom doubled, soured with venom so the sigil takes.", ElementType.Arcane, ElementType.Arcane, ElementType.Poison),
-                R(ElementType.Arcane, "Sigilwine", "Hexdraught with an ember root to set the sigil alight.", ElementType.Arcane, ElementType.Arcane, ElementType.Poison, ElementType.Fire),
-                R(ElementType.Arcane, "Starfall", "Three hexblooms, venom and ember. Pour it outside.", ElementType.Arcane, ElementType.Arcane, ElementType.Arcane, ElementType.Poison, ElementType.Fire),
+                R(ElementType.Arcane, "Glimmer", "Two hex leaves, stirred until they hum.", ElementType.Arcane, ElementType.Arcane),
+                R(ElementType.Arcane, "Hexdraught", "Hex leaf doubled, soured with bog leaf so the sigil takes.", ElementType.Arcane, ElementType.Arcane, ElementType.Poison),
+                R(ElementType.Arcane, "Sigilwine", "Hexdraught with an ember leaf to set the sigil alight.", ElementType.Arcane, ElementType.Arcane, ElementType.Poison, ElementType.Fire),
+                R(ElementType.Arcane, "Starfall", "Three hex leaves, bog leaf and ember leaf. Pour it outside.", ElementType.Arcane, ElementType.Arcane, ElementType.Arcane, ElementType.Poison, ElementType.Fire),
             },
         };
 

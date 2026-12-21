@@ -95,7 +95,7 @@ namespace AlchemistsArsenal.Combat
                 if (remaining <= 0f) return 1f;
                 float longest = 0.01f;
                 foreach (AdventurerLoadout.BombSlot slot in loadout.Slots)
-                    if (slot.bomb != null) longest = Mathf.Max(longest, slot.bomb.CooldownSeconds);
+                    if (slot.bomb != null) longest = Mathf.Max(longest, slot.bomb.CooldownSeconds * _cooldownScale);
                 return Mathf.Clamp01(1f - remaining / longest);
             }
         }
@@ -112,6 +112,9 @@ namespace AlchemistsArsenal.Combat
         private void Awake()
         {
             _self = GetComponent<ICombatant>();
+            // The legs are configured first (ExpeditionWorld), so the kind of fighter is known here.
+            var legs = GetComponent<AdventurerMovementController>();
+            if (legs != null && legs.HasArchetype) ConfigureStyle(legs.Archetype);
             if (_self == null)
                 Debug.LogError($"[{nameof(UtilityAI_CombatController)}] No ICombatant on '{name}'. AI disabled.", this);
 
@@ -122,11 +125,18 @@ namespace AlchemistsArsenal.Combat
 
         private void OnEnable() => _nextDecisionTime = Time.time + _firstDecisionDelay;
 
-        private void Update()
+        /// <summary>On the fixed clock, like everything that decides a fight: the same steps at 1x, 2x and 4x.</summary>
+        private void FixedUpdate()
         {
-            if (_self == null || !_self.IsAlive) return;
+            if (_self == null || !_self.IsAlive) { _aimUntil = -1f; return; }
+            if (Aiming)
+            {
+                if (Time.time < _aimUntil) return;
+                _aimUntil = -1f;
+                ReleaseAimedThrow();
+            }
             if (Time.time < _nextDecisionTime) return;
-            _nextDecisionTime = Time.time + decisionInterval;
+            _nextDecisionTime = Time.time + decisionInterval * _intervalScale;
 
             RunDecision();
         }
@@ -138,8 +148,10 @@ namespace AlchemistsArsenal.Combat
 
             CollectReadyBombs();
             if (_readyBombs.Count == 0) return;
+            if (_reserve > 0 && FlasksLeft <= _reserve && !AllyInTrouble(out _)) return;
 
             _breakdown.Clear();
+            PrepareBias(monsters);
 
             bool decided = CombatDecisionEngine.TrySelectThrow(
                 _self,
@@ -153,11 +165,12 @@ namespace AlchemistsArsenal.Combat
                 out CombatDecisionEngine.ScoredCandidate best,
                 _breakdown,
                 ResolveWard,
-                _throwerDamageFor ??= ThrowerDamageFor);
+                _throwerDamageFor ??= ThrowerDamageFor,
+                _focus == TargetFocus.Any ? null : _biasFn ??= TargetBias);
 
             if (!decided) return;
 
-            _readyAt[request.Bomb] = Time.time + request.Bomb.CooldownSeconds;
+            _readyAt[request.Bomb] = Time.time + request.Bomb.CooldownSeconds * _cooldownScale;
             if (_ammo.TryGetValue(request.Bomb, out int count))
                 _ammo[request.Bomb] = Mathf.Max(0, count - 1);
 
@@ -165,7 +178,95 @@ namespace AlchemistsArsenal.Combat
                 Debug.Log($"[UtilityAI] {name} → throw {request.Bomb.DisplayName} " +
                           $"at {DescribeTarget(request.Target)} (score {best.Score:F3}, cluster {best.ClusterCount}).");
 
+            if (_windUp > 0f)
+            {
+                // Kneel and aim first; the flask leaves when the wind-up is done.
+                _aimed = request;
+                _aimUntil = Time.time + _windUp;
+                return;
+            }
             OnBombThrowRequested?.Invoke(request);
+        }
+
+        /// <summary>True while a flask is drawn back and aimed (a marksman kneeling).</summary>
+        public bool Aiming => _aimUntil >= 0f;
+
+        private BombThrowRequest _aimed;
+        private float _aimUntil = -1f;
+
+        private void ReleaseAimedThrow()
+        {
+            // Thrown from where they knelt, at where the target stands now (or last stood).
+            BombThrowRequest r = _aimed;
+            Vector2 at = r.Target != null && r.Target.IsAlive ? r.Target.Position : r.TargetPosition;
+            OnBombThrowRequested?.Invoke(new BombThrowRequest(r.Thrower, r.Target, r.Bomb, _self.Position, at,
+                r.UtilityScore, r.PotionQuality01, r.ThrowerDamageMultiplier));
+        }
+
+        private float _cooldownScale = 1f, _windUp, _intervalScale = 1f;
+        private int _reserve;
+        private TargetFocus _focus;
+        private Func<ICombatant, float> _biasFn;
+        private float _topHp = 1f;
+        private ICombatant _hurtAlly;
+
+        private const float AllyTroubleBelow = 0.45f;
+
+        /// <summary>The weakest other living ally, when it is below the trouble line.</summary>
+        private bool AllyInTrouble(out ICombatant ally)
+        {
+            ally = null;
+            float lowest = AllyTroubleBelow;
+            IReadOnlyList<ICombatant> team = AdventurerRegistry.ActiveAdventurers;
+            for (int i = 0; i < team.Count; i++)
+            {
+                ICombatant a = team[i];
+                if (a == null || ReferenceEquals(a, _self) || !a.IsAlive || a.MaxHP <= 0) continue;
+                float f = (float)a.CurrentHP / a.MaxHP;
+                if (f < lowest) { lowest = f; ally = a; }
+            }
+            return ally != null;
+        }
+
+        private void PrepareBias(IReadOnlyList<ICombatant> monsters)
+        {
+            if (_focus == TargetFocus.Strongest)
+            {
+                _topHp = 1f;
+                for (int i = 0; i < monsters.Count; i++)
+                    if (monsters[i] != null && monsters[i].IsAlive) _topHp = Mathf.Max(_topHp, monsters[i].CurrentHP);
+            }
+            else if (_focus == TargetFocus.Threat) AllyInTrouble(out _hurtAlly);
+        }
+
+        /// <summary>0.7..1.3, from the lean of this kind of fighter; 1 when nothing applies.</summary>
+        private float TargetBias(ICombatant t)
+        {
+            switch (_focus)
+            {
+                case TargetFocus.Nearest:
+                    return Mathf.Lerp(1.3f, 0.7f, Vector2.Distance(_self.Position, t.Position) / 12f);
+                case TargetFocus.Strongest:
+                    return Mathf.Lerp(0.7f, 1.3f, t.CurrentHP / _topHp);
+                case TargetFocus.Threat:
+                    return _hurtAlly == null ? 1f
+                        : Mathf.Lerp(1.3f, 0.8f, Vector2.Distance(_hurtAlly.Position, t.Position) / 10f);
+                default: return 1f;
+            }
+        }
+
+        /// <summary>
+        /// The kind of fighter's throwing habits: how long between flasks and how long
+        /// the wind-up. Each flask's damage scales with the cooldown, so a slow, heavy
+        /// thrower and a quick one deal the same damage over time.
+        /// </summary>
+        public void ConfigureStyle(HeroArchetype archetype)
+        {
+            _cooldownScale = Mathf.Clamp(archetype.ThrowCooldownScale, 0.3f, 3f);
+            _windUp = Mathf.Max(0f, archetype.WindUpSeconds);
+            _intervalScale = Mathf.Clamp(archetype.DecisionScale, 0.5f, 2f);
+            _reserve = Mathf.Max(0, archetype.ReserveFlasks);
+            _focus = archetype.Focus;
         }
 
         private void CollectReadyBombs()
@@ -265,7 +366,7 @@ namespace AlchemistsArsenal.Combat
         /// their perk attunement only when the flask matches their element.
         /// </summary>
         private float ThrowerDamageFor(BombData bomb) =>
-            bomb == null ? levelDamageScale
-                         : levelDamageScale * Data.HeroPerks.AttunementFor(affinity, bomb.Element);
+            bomb == null ? levelDamageScale * _cooldownScale
+                         : levelDamageScale * _cooldownScale * Data.HeroPerks.AttunementFor(affinity, bomb.Element);
     }
 }

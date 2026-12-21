@@ -18,7 +18,7 @@ namespace AlchemistsArsenal.Combat
         private CombatantBody _body;
         private Transform _fill;
         private float _width = 0.9f;
-        private float _height = 0.13f;
+        private float _height;
         private float _lift = 0.62f;
         private float _last = -1f;
 
@@ -39,33 +39,26 @@ namespace AlchemistsArsenal.Combat
             bar._width = width;
             bar._lift = lift;
 
-            // Track behind, fill in front; the track is a touch larger so it reads as
-            // a frame rather than two bars.
-            bar.MakeQuad("Track", new Color(0.06f, 0.05f, 0.08f, 0.85f), sortingOrder,
-                width + 0.08f, bar._height + 0.06f, Vector3.zero);
-            bar._fill = bar.MakeQuad("Fill", UnityEngine.Color.white, sortingOrder + 1,
-                width, bar._height, Vector3.zero);
+            // The tube is drawn with its channel 0.92 across and 0.11 high.
+            float scale = width / 0.92f;
+            bar._height = 0.11f * scale;
+            bar.Piece("Tube", MaltArt.Filed("hp_frame", new Vector2(0.5f, 0.5f)), sortingOrder).localScale = new Vector3(scale, scale, 1f);
+            bar._fill = bar.Piece("Fill", MaltArt.Filed("hp_fill", new Vector2(0.5f, 0.5f)), sortingOrder + 1);
 
             go.transform.localPosition = new Vector3(0f, lift, 0f);
             bar.Apply(1f);
             return bar;
         }
 
-        private Transform MakeQuad(string name, Color color, int sortingOrder, float w, float h, Vector3 pos)
+        private Transform Piece(string name, Sprite sprite, int sortingOrder)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
-            go.transform.localPosition = pos;
-
             var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = PixelArt.White;
-            sr.color = color;
+            sr.sprite = sprite;
             sr.sortingOrder = sortingOrder;
-            Material mat = PixelSprites.MaterialFor(sr.sprite);   // per-texture, never one shared material
+            Material mat = SpriteMaterials.For(sprite);   // per-texture, never one shared material
             if (mat != null) sr.sharedMaterial = mat;
-
-            // PixelArt.White is 4px at 4 PPU = 1 world unit, so scale IS the size.
-            go.transform.localScale = new Vector3(w, h, 1f);
             return go.transform;
         }
 
@@ -99,7 +92,7 @@ namespace AlchemistsArsenal.Combat
             // Shrink from the right: scale the fill and shift it left by half of what
             // it lost, so the bar empties toward the centre-left like a real gauge.
             float w = _width * fraction01;
-            _fill.localScale = new Vector3(w, _height, 1f);
+            _fill.localScale = new Vector3(w, _height, 1f) * 4f;   // the fill is a quarter of a unit square
             _fill.localPosition = new Vector3(-(_width - w) * 0.5f, 0f, 0f);
 
             var sr = _fill.GetComponent<SpriteRenderer>();

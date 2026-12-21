@@ -29,7 +29,7 @@ namespace AlchemistsArsenal.UI
     /// Bottling open the moment a job is accepted at the Counter
     /// (<see cref="TutorialManager.StationsUnlocked"/>); there is no multi-day gate.
     /// </summary>
-    public class MorningScreen : GameScreen
+    public partial class MorningScreen : GameScreen
     {
         // Named StationTab, not Tab — the headless playtest driver reflects on this
         // name and on SwitchTab(StationTab) to drive the screen like a real click.
@@ -55,6 +55,7 @@ namespace AlchemistsArsenal.UI
         // --- what the tutorial and the harness look at --------------------------
         public CounterStation Counter => (CounterStation)_stations[(int)StationTab.Counter];
         public PrepStation Prep => (PrepStation)_stations[(int)StationTab.Prep];
+        public KilnStation Kiln => (KilnStation)_stations[(int)StationTab.Kiln];
         /// <summary>0 Counter, 1 Steep, 2 Kiln, 3 Prep, 4 Cauldron, 5 Bottling, 6 Delivery.</summary>
         public int ActiveTabIndex => (int)_activeTab;
         public RectTransform RailTabRect(int index) =>
@@ -66,7 +67,7 @@ namespace AlchemistsArsenal.UI
         private int _builtForDay = -1;
 
         private Image _bg;
-        private TextMeshProUGUI _dayText, _goldText, _biomeChip, _clockPct;
+        private TextMeshProUGUI _woodText, _dayText, _goldText, _biomeChip, _clockPct;
         private Image _clockFill, _flame;
         private UIKit.MeterView _quality;
 
@@ -86,6 +87,8 @@ namespace AlchemistsArsenal.UI
 
         protected override void Build()
         {
+            if (Look.On) { BuildLook(); return; }
+
             // Opaque ground for every station except the Cauldron, which needs the
             // world camera behind the overlay to show through.
             _bg = UIFactory.Box(transform, UITheme.Ground, Rt);
@@ -96,17 +99,24 @@ namespace AlchemistsArsenal.UI
             BuildRail();
             BuildOrderDock();
 
+            BuildOverlays(new Rect(0.085f, 0f, 0.615f, 0.935f));
+            SwitchTab(StationTab.Counter);
+        }
+
+        /// <summary>The "new here" banner and the pause menu, over everything; <paramref name="bench"/> is the bench column.</summary>
+        private void BuildOverlays(Rect bench)
+        {
             _newBanner = UIFactory.Panel(transform, UITheme.Parchment, "NewBanner");
             // Low over the bench's own planks: every station keeps its text up top.
-            UIFactory.Place(_newBanner.rectTransform, 0.2f, 0.262f, 0.585f, 0.31f);
+            UIFactory.Place(_newBanner.rectTransform, bench.x + 0.115f, bench.y + 0.262f, bench.x + 0.5f, bench.y + 0.31f);
+            // The looks show more of the room: there the note lies on the floor, clear of flasks and customers.
+            if (Art.Look.On) UIFactory.Place(_newBanner.rectTransform, 0.31f, Art.Look.Pick(0f, 0.252f, 0.236f, 0.252f), 0.69f, Art.Look.Pick(0f, 0.294f, 0.278f, 0.294f));
             _newBanner.raycastTarget = false;
 
             Pause = PauseMenu.Build(transform);   // last, over everything
             _newText = UIFactory.Label(_newBanner.transform, "", UITheme.SizeBody, UITheme.Ink900, TextAlignmentOptions.Center, true);
             UIFactory.Stretch(_newText.rectTransform, 6f);
             _newBanner.gameObject.SetActive(false);
-
-            SwitchTab(StationTab.Counter);
         }
 
         /// <summary>
@@ -451,6 +461,7 @@ namespace AlchemistsArsenal.UI
             {
                 ActiveOrder o = cm != null ? cm.OrderFor(h.id) : null;
                 bool focused = o != null && o == _focus;
+                if (Look.On) { LookRow(h, o, focused); continue; }
                 Image row = UIKit.Surface(_flaskRows, out Transform inner,
                     UITheme.Parchment, focused ? UITheme.Madder : UITheme.ParchmentDim, "FlaskRow");
                 UIFactory.FixedHeight(row.gameObject, 40f);
@@ -492,6 +503,8 @@ namespace AlchemistsArsenal.UI
             _sendHint.text = SendHint();
 
             ActiveOrder order = _focus;
+            if (_focusFlask != null) _focusFlask.enabled = false;   // back on below, if a flask is in hand
+            if (_focusFace != null) _focusFace.enabled = false;
             if (order == null)
             {
                 _focusTitle.text = "";
@@ -504,13 +517,14 @@ namespace AlchemistsArsenal.UI
             ContractRecord job = order.contract;
             bool hasJob = job != null && job.accepted;
             _focusTitle.text = (string.IsNullOrEmpty(order.heroName) ? "" : $"{order.heroName}'s ") + $"{order.element} flask" +
-                               (hasJob ? $"  <size=85%><color=#{ColorUtility.ToHtmlStringRGB(UITheme.OnPaper(UITheme.TextLow))}>{job.title}, {job.fee} g +{job.bonus}</color></size>" : "");
+                               (hasJob ? $"  <size=85%><color=#{ColorUtility.ToHtmlStringRGB(OnDark ? UITheme.TextLow : UITheme.OnPaper(UITheme.TextLow))}>{job.title}, {job.fee} g +{job.bonus}</color></size>" : "");
 
             var grade = order.GetGrade();
             _quality.Set(order.qualityScore / 100f, $"{order.qualityScore} / 100");
             _quality.SetFillColor(UITheme.GradeColor(grade));
+            if (Look.On) ShowLookFocus(order);
             _gradeText.text =
-                $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.Inked(UITheme.GradeColor(grade)))}>{grade.ToString()}</color>" +
+                $"<color=#{ColorUtility.ToHtmlStringRGB(LookInk(UITheme.GradeColor(grade)))}>{grade.ToString()}</color>" +
                 (hasJob
                     ? job.Meets(grade) ? ", meets the job" : $", they want {job.RequiredGrade.ToString()}"
                     : "");
@@ -534,7 +548,7 @@ namespace AlchemistsArsenal.UI
             for (int i = start; i < lines.Count; i++)
             {
                 var d = lines[i];
-                string col = d.pointsDelta >= 0 ? "#3f6b3a" : "#9c362a";
+                string col = OnDark ? (d.pointsDelta >= 0 ? "#9fd68c" : "#ff9c8a") : d.pointsDelta >= 0 ? (Look.On ? "#33592f" : "#3f6b3a") : "#9c362a";
                 sb.AppendLine($"<color={col}>{(d.pointsDelta >= 0 ? "+" : "")}{d.pointsDelta,-3}</color><pos=2.4em>{d.station}: {d.reason}");
             }
             if (lines.Count == 0) sb.AppendLine(only == null ? "Nothing done to it yet." : $"Nothing done to it at {only} yet.");
@@ -565,7 +579,9 @@ namespace AlchemistsArsenal.UI
                 _clockFill.color = t01 < 0.25f ? UITheme.Danger : UITheme.Parchment;
             }
             if (_flame != null)
-                _flame.rectTransform.anchorMin = _flame.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(t01), 0.5f);
+                _flame.rectTransform.anchorMin = _flame.rectTransform.anchorMax =
+                    Look.Now == Look.Kind.Library ? new Vector2(0.5f, Mathf.Clamp01(t01)) : new Vector2(Mathf.Clamp01(t01), 0.5f);
+            if (_woodText != null) _woodText.text = $"{SaveSystem.Instance.State.logs} logs";
             if (_clockPct != null) _clockPct.text = $"{Mathf.CeilToInt(t01 * 100f)}%";
         }
 

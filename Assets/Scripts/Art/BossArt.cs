@@ -561,11 +561,6 @@ namespace AlchemistsArsenal.Art
             c.Fill((x, y) => E(x, y, 16, 5, 16, 5), (x, y) => E(x, y, 16, 5, 12, 3.4f) ? H(0x000000, 120) : H(0x000000, 60)),
             outline: false, silhouette: false);
 
-        /// <summary>A thin white ring, 2 world units across at scale 1 (tint it; scale it to a radius).</summary>
-        public static Sprite Ring() => Part("boss_ring", 48, 48, new Vector2(0.5f, 0.5f), c =>
-            c.Fill((x, y) => E(x, y, 24, 24, 24, 24) && !E(x, y, 24, 24, 21.5f, 21.5f), (x, y) => White),
-            outline: false, ppu: 24f, silhouette: false);
-
         /// <summary>A filled white disc, 2 world units across at scale 1.</summary>
         public static Sprite Disc() => Part("boss_disc", 48, 48, new Vector2(0.5f, 0.5f), c =>
             c.Fill((x, y) => E(x, y, 24, 24, 24, 24), (x, y) => White),
@@ -575,20 +570,49 @@ namespace AlchemistsArsenal.Art
         public static Sprite Bar() => Part("boss_bar", 4, 1, new Vector2(0f, 0.5f), c =>
             c.Fill((x, y) => true, (x, y) => White), outline: false, ppu: 4f, silhouette: false);
 
-        /// <summary>A ward: a ring of runes, white (tint it the warded element), 2 units across.</summary>
-        public static Sprite WardRunes() => Part("boss_ward", 64, 64, new Vector2(0.5f, 0.5f), c =>
+        /// <summary>
+        /// One of the pictures a blow is marked on the ground with: roots, runes, band, cracks, scar, wave.
+        /// 4 units across at scale 1, and the blow's reach ends at <see cref="MarkReach"/> units from the middle.
+        /// </summary>
+        public static Sprite Mark(string name) => MaltArt.Filed("mark_" + name, new Vector2(0.5f, 0.5f));
+        public const float MarkReach = 1.72f;
+
+        // ------------------------------------------------- each guardian's own attacks
+
+        /// <summary>The guardians' attack sets: the Elder Woodwose (wood), the Returned (frost), the Broken (swamp), the Matriarch (hex).</summary>
+        public static readonly string[] Guardians = { "wood", "frost", "swamp", "hex" };
+
+        /// <summary>The ground mark a guardian's blow is warned with (a <see cref="Mark"/> name).</summary>
+        public static string WarnMark(string guardian) => guardian switch
         {
-            c.Fill((x, y) => E(x, y, 32, 32, 31, 31) && !E(x, y, 32, 32, 29.5f, 29.5f), (x, y) => new Color32(255, 255, 255, 220));
-            c.Fill((x, y) => E(x, y, 32, 32, 29.5f, 29.5f), (x, y) => new Color32(255, 255, 255, 30));
-            for (int i = 0; i < 8; i++)
-            {
-                float a = i / 8f * Mathf.PI * 2f;
-                float cx = 32 + Mathf.Cos(a) * 26f, cy = 32 + Mathf.Sin(a) * 26f;
-                c.Line(cx - 2, cy, cx + 2, cy, 1f, White);
-                c.Line(cx, cy - 2, cx, cy + 2, 1f, White);
-                c.Set((int)cx - 2, (int)cy - 2, White);
-                c.Set((int)cx + 2, (int)cy + 2, White);
-            }
-        }, outline: false, ppu: 32f, silhouette: false);
+            "frost" => "roots_frost",
+            "swamp" => "roots_swamp",
+            "hex" => "runes",
+            _ => "roots",
+        };
+
+        /// <summary>The ground a guardian's shockwave splits (a <see cref="Mark"/> name), drawn untinted.</summary>
+        public static string ShockMark(string guardian) => "shock_" + guardian;
+
+        /// <summary>A strike seen from the fight's high angle: it bursts up through the ground, the middle of its broken patch at the pivot. 2 units across at scale 1.</summary>
+        public static Sprite StrikeArt(string guardian) => MaltArt.Filed("atk_strike_" + guardian, new Vector2(0.5f, 100f / 256f));
+
+        /// <summary>Where a volley lands, from the same angle, the middle of the burst on the pivot. 2 units across at scale 1.</summary>
+        public static Sprite ImpactArt(string guardian) => MaltArt.Filed("atk_burst_" + guardian, new Vector2(0.5f, 75f / 192f));
+
+        /// <summary>What a guardian throws: thorn, icicle, rotten barb (pointing +x), or the Matriarch's orb.</summary>
+        public static Sprite Missile(string guardian) => guardian switch
+        {
+            "hex" => HexOrb(),
+            "frost" or "swamp" => MaltArt.Filed("w_thorn_" + guardian, new Vector2(0.5f, 0.5f)),
+            _ => Thorn(),
+        };
+
+        /// <summary>The orb's wisp trail: its pivot sits on the orb, the wisps run to +x.</summary>
+        public static Sprite OrbTrail() => MaltArt.Filed("m_orb_trail", new Vector2(0.02f, 0.5f));
+
+        /// <summary>The ward's bubble of glass, and the signs that go round it: white, to be tinted; 4 units across.</summary>
+        public static Sprite WardGlass() => MaltArt.Filed("ward_glass", new Vector2(0.5f, 0.5f));
+        public static Sprite WardRunes() => MaltArt.Filed("ward_runes", new Vector2(0.5f, 0.5f));
     }
 }

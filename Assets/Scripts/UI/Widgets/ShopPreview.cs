@@ -8,7 +8,7 @@ namespace AlchemistsArsenal.UI
     /// A shop card's picture put together from the real art, the way it stands on the
     /// bench: each layer at its own place and size in world units, drawn in order, then the
     /// whole thing scaled once to fit the card. Layers are never stretched to the card
-    /// separately, which is what piled the gantry, the gear and the paddle on the pot.
+    /// separately, which is what piled the stirrer's frame, the gear and the paddle on the pot.
     /// </summary>
     public sealed class ShopPreview : MonoBehaviour
     {
@@ -18,7 +18,8 @@ namespace AlchemistsArsenal.UI
             public readonly Sprite Sprite;
             public readonly Vector2 World;
             public readonly float Scale;
-            public Layer(Sprite sprite, Vector2 world, float scale = 1f) { Sprite = sprite; World = world; Scale = scale; }
+            public readonly float Degrees;   // turned about its pivot
+            public Layer(Sprite sprite, Vector2 world, float scale = 1f, float degrees = 0f) { Sprite = sprite; World = world; Scale = scale; Degrees = degrees; }
         }
 
         private const float Margin = 0.92f;   // the picture fills this much of the card
@@ -58,6 +59,7 @@ namespace AlchemistsArsenal.UI
                 rt.pivot = pivot;
                 rt.sizeDelta = size;
                 rt.anchoredPosition = l.World;
+                rt.localRotation = Quaternion.Euler(0f, 0f, l.Degrees);
                 var img = go.AddComponent<Image>();
                 img.sprite = l.Sprite;
                 img.raycastTarget = false;

@@ -35,7 +35,6 @@ namespace AlchemistsArsenal.Art
         private static readonly Color32[] Fire = { X(0x8a2a1a), X(0xe2683a), X(0xf2a33a), X(0xffd66b), X(0xfff2c0) };
         private static readonly Color32[] Leaf = { X(0x0c140e), X(0x14221a), X(0x1f3326), X(0x2c4a34) };
         private static readonly Color32[] Skin = { X(0xb07852), X(0xd9a178), X(0xf0c9a0) };
-        private static readonly Color32[] OldSkin = { X(0x9a7a6c), X(0xc49e84), X(0xe2c3a8) };
         private static readonly Color32 Candle = X(0xe8b64c), Hex = X(0xc451a8), HexHot = X(0xf49ae6), Moon = X(0xe9e2c4);
 
         private static Sprite Make(string key, int w, int h, Vector2 pivot, Action<PixelCanvas> draw, bool outline)
@@ -68,6 +67,7 @@ namespace AlchemistsArsenal.Art
         {
             "shop_night" => ShopInterior(dawn: false),
             "shop_dawn" => ShopInterior(dawn: true),
+            "shop_sleep" => MaltArt.Filed("st_shop_sleep", new Vector2(0.5f, 0.5f)) ?? ShopInterior(dawn: false),   // Tam asleep at the table
             "bedroom" => Bedroom(awake: false),
             "bedroom_awake" => Bedroom(awake: true),
             "woods" => Woods(),
@@ -319,18 +319,26 @@ namespace AlchemistsArsenal.Art
 
         // ================================================================ people
 
+        /// <summary>Art pixels of ground one walk cycle covers, at full size.</summary>
+        public const float Stride = 35f;
+
+        /// <summary>
+        /// Someone standing, or doing what the id says (nell_flask, tam_talk). "hero_x" is fighter x.
+        /// Everyone is drawn at one scale, in the fighters' own bodies and heads, the pivot at their soles.
+        /// </summary>
+        public static Sprite Person(string id) => MaltArt.Filed("who_" + Bare(id), Soles);
+
+        /// <summary>Someone in step, <paramref name="cycle"/> walk cycles from where they set out; null if they never walk.</summary>
+        public static Sprite Walking(string id, float cycle) => MaltArt.Filed($"who_{Bare(id)}_w{(int)(Mathf.Repeat(cycle, 1f) * 8f) % 8}", Soles);
+
+        private static readonly Vector2 Soles = new Vector2(0.5f, 1.7f / 57f);
+        private static string Bare(string id) => id.StartsWith("hero_") ? id.Substring(5) : id;
+
         public static Sprite ActorPicture(string id)
         {
             switch (id)
             {
-                case "nell": return Nell(false);
-                case "nell_flask": return Nell(true);
-                case "tam": return Tam();
-                case "tam_asleep": return TamAsleep();
-                case "veil": return Veil();
-                case "ysolde": return Ysolde();
-                case "kettle": return Kettle(false);
-                case "kettle_glow": return Kettle(true);
+                case "kettle_glow": return MaltArt.Filed("st_kettle_glow", new Vector2(0.5f, 0.5f));
                 case "cure": return PixelSprites.Flask(Combat.ElementType.Arcane);
                 case "woodwose_head": return BossArt.WoodwoseHead();
                 case "woodwose_body": return BossArt.WoodwoseBody();
@@ -345,131 +353,8 @@ namespace AlchemistsArsenal.Art
                 case "mask_l": return BossArt.MaskShard(0);
                 case "mask_r": return BossArt.MaskShard(1);
                 case "mask_chin": return BossArt.MaskShard(2);
-                case "hero_rookie": return PixelSprites.Fighter("rookie");
-                case "hero_herbalist": return PixelSprites.Fighter("herbalist");
-                case "hero_merchant": return PixelSprites.Fighter("merchant");
-                default: return null;
+                default: return Person(id);
             }
         }
-
-        private static readonly Color32[] HatGreen = { X(0x142214), X(0x1f3a22), X(0x2f5a32), X(0x4f7a4a) };
-        private static readonly Color32[] Dress = { X(0x3a1420), X(0x6b2a35), X(0x8e3a45), X(0xb05a60) };
-        private static readonly Color32[] DarkHair = { X(0x1a1210), X(0x2a1d1a), X(0x4a3328) };
-
-        /// <summary>Nell Ashgrove: a witch's hat, a moss shawl, a wine-dark dress. Optionally holding the cure.</summary>
-        private static Sprite Nell(bool flask) => Figure(flask ? "st_nell_flask" : "st_nell", 30, 48, c =>
-        {
-            float L(int x, int y) => x < 15 ? 0.75f : 0.45f;
-            // Dress, flaring to the floor.
-            c.Fill((x, y) => y >= 26 && y <= 47 && Mathf.Abs(x + 0.5f - 15) <= 5f + (y - 26) * 0.32f, (x, y) =>
-                S(Dress, L(x, y) - ((x + y / 3) % 5 == 0 ? 0.2f : 0f), x, y));
-            // Hair down the back.
-            c.Fill((x, y) => y >= 12 && y <= 30 && Mathf.Abs(x + 0.5f - 15) <= 6.5f - Mathf.Max(0, y - 26) * 0.5f, (x, y) => S(DarkHair, L(x, y) - 0.1f, x, y));
-            // Face.
-            c.Fill((x, y) => E(x, y, 15, 18, 4.2f, 5f), (x, y) => S(Skin, L(x, y) + 0.1f, x, y));
-            c.Set(13, 18, K); c.Set(17, 18, K);
-            c.Set(15, 21, Skin[0]);
-            // Shawl over the shoulders.
-            c.Fill((x, y) => y >= 23 && y <= 30 && Mathf.Abs(x + 0.5f - 15) <= 8f - (y - 23) * 0.3f && !(y > 27 && Mathf.Abs(x + 0.5f - 15) < 2f), (x, y) =>
-                S(HatGreen, L(x, y) + 0.1f, x, y));
-            // Hands.
-            c.Fill((x, y) => (E(x, y, 7.5f, 32, 1.5f, 1.8f) || E(x, y, 22.5f, 32, 1.5f, 1.8f)), (x, y) => S(Skin, 0.7f, x, y));
-            // The hat: a wide brim, a cone that bends at the tip.
-            c.Fill((x, y) => E(x, y, 15, 12, 13, 2.2f), (x, y) => S(HatGreen, L(x, y), x, y));
-            c.Fill((x, y) => y >= 1 && y <= 11 && Mathf.Abs(x + 0.5f - (15 + (11 - y) * 0.35f)) <= 5f - (11 - y) * 0.42f, (x, y) =>
-                S(HatGreen, L(x, y) + 0.1f, x, y));
-            c.Fill((x, y) => y == 10 && Mathf.Abs(x + 0.5f - 15) <= 5f, (x, y) => Candle);   // the band
-            if (flask)
-            {
-                // The cure, held up to the light.
-                c.Fill((x, y) => E(x, y, 24, 29, 2.6f, 2.8f), (x, y) => y < 29 ? X(0xd8c8f0) : Hex);
-                c.Fill((x, y) => x >= 23 && x <= 24 && y >= 24 && y <= 26, (x, y) => X(0xd8c8f0));
-            }
-        });
-
-        private static readonly Color32[] Sandy = { X(0x6a4a1a), X(0xa07b3a), X(0xc9a25a) };
-        private static readonly Color32[] Tunic = { X(0x1a2a4a), X(0x3a5a8a), X(0x5a7fb0) };
-
-        /// <summary>Tam: younger, a head shorter, sandy-haired, a red scarf.</summary>
-        private static Sprite Tam() => Figure("st_tam", 22, 36, c =>
-        {
-            float L(int x) => x < 11 ? 0.75f : 0.45f;
-            c.Fill((x, y) => y >= 28 && y <= 35 && (Mathf.Abs(x + 0.5f - 8.5f) <= 1.8f || Mathf.Abs(x + 0.5f - 13.5f) <= 1.8f), (x, y) => S(Wood, 0.35f, x, y));
-            c.Fill((x, y) => y >= 16 && y <= 29 && Mathf.Abs(x + 0.5f - 11) <= 5f, (x, y) => S(Tunic, L(x), x, y));
-            c.Fill((x, y) => E(x, y, 11, 10, 5f, 5.5f), (x, y) => S(Skin, L(x) + 0.1f, x, y));
-            c.Fill((x, y) => y <= 8 && E(x, y, 11, 8, 6f, 4.5f), (x, y) => S(Sandy, L(x), x, y));
-            c.Set(9, 10, K); c.Set(13, 10, K);
-            c.Fill((x, y) => y >= 15 && y <= 17 && Mathf.Abs(x + 0.5f - 11) <= 5.5f, (x, y) => S(new[] { X(0x6a1a1a), X(0xb0403a) }, 0.7f, x, y));
-            c.Fill((x, y) => x >= 14 && x <= 15 && y >= 17 && y <= 22, (x, y) => X(0xb0403a));
-        });
-
-        /// <summary>Tam slumped over the table, asleep, the ward a faint violet halo.</summary>
-        private static Sprite TamAsleep() => Figure("st_tam_asleep", 30, 16, c =>
-        {
-            c.Fill((x, y) => E(x, y, 15, 12, 12, 4), (x, y) => S(Tunic, 0.5f + (x < 15 ? 0.2f : 0f), x, y));
-            c.Fill((x, y) => E(x, y, 12, 7, 5f, 4.5f), (x, y) => y < 7 ? S(Sandy, 0.7f, x, y) : S(Skin, 0.7f, x, y));
-            c.Line(10, 9, 11, 9, 1f, Skin[0]);   // a closed eye
-            c.Fill((x, y) => (E(x, y, 15, 9, 14.5f, 7.5f) && !E(x, y, 15, 9, 13f, 6.2f)) && ((x + y) & 1) == 0 && !c.Opaque(x, y), (x, y) => HexHot);
-        });
-
-        /// <summary>Sister Veil: tall, hooded in Coven violet, her mouth behind a veil, a letter in her hand.</summary>
-        private static Sprite Veil() => Figure("st_veil", 26, 52, c =>
-        {
-            float L(int x) => x < 13 ? 0.7f : 0.4f;
-            c.Fill((x, y) => y >= 10 && y <= 51 && Mathf.Abs(x + 0.5f - 13) <= 5f + (y - 10) * 0.16f, (x, y) =>
-                S(Violet, L(x) + ((x + y / 4) % 6 == 0 ? -0.15f : 0f), x, y));
-            c.Fill((x, y) => y <= 16 && E(x, y, 13, 10, 7f, 9f), (x, y) => S(Violet, L(x) + 0.1f, x, y));   // hood
-            c.Fill((x, y) => E(x, y, 13, 12, 3.8f, 4.5f), (x, y) => S(Skin, 0.8f, x, y));
-            // A gauze veil of Coven violet over the mouth, pinned at the ears.
-            c.Fill((x, y) => E(x, y, 13, 14.5f, 4.2f, 2.8f) && y >= 13, (x, y) => ((x + y) & 1) == 0 ? X(0x8a55a8) : X(0x61397d));
-            c.Line(11, 11, 12, 11, 1f, K); c.Line(14, 11, 15, 11, 1f, K);
-            c.Set(10, 10, K); c.Set(16, 10, K);   // lashes
-            // The Coven's sigil, and the letter.
-            c.Fill((x, y) => E(x, y, 13, 24, 2.5f, 2.5f) && !E(x, y, 13, 24, 1.4f, 1.4f), (x, y) => Hex);
-            c.Fill((x, y) => x >= 17 && x <= 21 && y >= 28 && y <= 32, (x, y) => y == 30 && x == 19 ? Hex : X(0xe8e0d0));
-        });
-
-        /// <summary>The Matriarch unmasked: Grandmother Ysolde's face in the Coven's hood, the painted tears now her own.</summary>
-        private static Sprite Ysolde() => Figure("st_ysolde", 46, 56, c =>
-        {
-            // The Coven's hood, folded, over the shoulders of the robe.
-            Vector2[] hood = { new Vector2(23, 0), new Vector2(37, 12), new Vector2(43, 28), new Vector2(45, 55), new Vector2(1, 55), new Vector2(3, 28), new Vector2(9, 12) };
-            c.Fill((x, y) => PixelCanvas.InPoly(x, y, hood), (x, y) =>
-                S(Violet, PixelCanvas.SphereLight(x, y, 18, 18, 22, 28, 0.25f) + (Mathf.Sin(x * 0.9f + y * 0.1f) > 0.85f ? -0.15f : 0f), x, y));
-            c.Fill((x, y) => E(x, y, 23, 27, 14f, 17f), (x, y) => Violet[0]);
-            // Grey hair, parted in the middle, falling either side of the face.
-            c.Fill((x, y) => E(x, y, 23, 24, 13f, 14f) && !E(x, y, 23, 31, 9.5f, 12f), (x, y) =>
-                S(new[] { X(0x6f6878), X(0x8f889a), X(0xbdb6c6), X(0xdcd6e2) }, 0.45f + (x < 23 ? 0.3f : 0f) + (N(x, y / 2, 4) - 0.5f) * 0.3f, x, y));
-            c.Line(23, 11, 23, 16, 1f, X(0x6f6878));
-            // The face: old, tired, kind. Lit from the left, like everything else.
-            c.Fill((x, y) => E(x, y, 23, 31, 9f, 11.5f), (x, y) => S(OldSkin, PixelCanvas.SphereLight(x, y, 20, 27, 10, 12, 0.35f), x, y));
-            c.Line(17, 27, 21, 26, 1f, X(0x8f889a)); c.Line(25, 26, 29, 27, 1f, X(0x8f889a));   // grey brows
-            c.Line(18, 29, 20, 29, 1f, K); c.Line(26, 29, 28, 29, 1f, K);                       // eyes, heavy-lidded
-            c.Set(19, 30, X(0x5a4a6a)); c.Set(27, 30, X(0x5a4a6a));
-            c.Line(18, 31, 20, 31, 1f, OldSkin[0]); c.Line(26, 31, 28, 31, 1f, OldSkin[0]);     // the bags under them
-            c.Line(23, 31, 22, 35, 1f, OldSkin[0]);                                             // the nose
-            c.Line(21, 38, 25, 38, 1f, X(0x8a5a5a)); c.Set(20, 37, X(0x8a5a5a)); c.Set(26, 37, X(0x8a5a5a));   // the smile
-            c.Line(16, 32, 17, 36, 1f, OldSkin[0]); c.Line(30, 32, 29, 36, 1f, OldSkin[0]);     // lines of age
-            c.Line(20, 40, 26, 40, 1f, OldSkin[0]);                                             // the chin
-            // The mask's painted tear-lines, faded into her own skin.
-            c.Set(19, 33, X(0xb05a9a)); c.Set(19, 35, X(0xb05a9a)); c.Set(27, 33, X(0xb05a9a)); c.Set(27, 35, X(0xb05a9a));
-        });
-
-        private static readonly Color32[] Copper = { X(0x3a1a0e), X(0x6b3a1f), X(0x9a5a2a), X(0xc47a3a), X(0xe8a55a) };
-
-        /// <summary>Grandmother's kettle. Lit, the charm she hid in it shows on the copper.</summary>
-        private static Sprite Kettle(bool glow) => Figure(glow ? "st_kettle_glow" : "st_kettle", 26, 20, c =>
-        {
-            c.Fill((x, y) => E(x, y, 12, 13, 9f, 6.5f) && y <= 19, (x, y) => S(Copper, PixelCanvas.SphereLight(x, y, 10, 11, 9, 7, 0.2f), x, y));
-            c.Stroke(new[] { new Vector2(20, 12), new Vector2(23, 8), new Vector2(25, 6) }, 2.4f, 1.4f, (x, y) => S(Copper, 0.6f, x, y));   // spout
-            c.Fill((x, y) => E(x, y, 12, 7, 4f, 1.6f), (x, y) => S(Copper, 0.8f, x, y));                                                  // lid
-            c.Set(12, 5, S(Copper, 0.9f, 12, 5));
-            c.Fill((x, y) => E(x, y, 12, 5, 7f, 5f) && !E(x, y, 12, 5, 5.6f, 3.8f) && y <= 5, (x, y) => S(Stone, 0.4f, x, y));                // handle
-            if (glow)
-                foreach (int rx in new[] { 7, 12, 17 })
-                {
-                    c.Set(rx, 13, HexHot); c.Set(rx - 1, 13, Hex); c.Set(rx + 1, 13, Hex); c.Set(rx, 12, Hex); c.Set(rx, 14, Hex);
-                }
-        });
     }
 }

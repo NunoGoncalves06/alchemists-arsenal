@@ -24,7 +24,10 @@ namespace AlchemistsArsenal.Crafting
 
         public const float BenchTopY = -1.9f;
         private static readonly Vector2 TrayLocal = new Vector2(-3.6f, BenchTopY);
-        private const float FighterX0 = -0.6f, FighterGap = 1.75f, FighterWidth = 1.7f;
+        private const float FighterX0 = -0.3f, FighterGap = 2.05f, FighterWidth = 1.7f;
+        /// <summary>The floor in front of the yard door, where they wait, as tall as the room is built for.</summary>
+        private const float FloorY = -3.95f;
+        private const float HandY = 2.5f, HeadY = 4.8f;
         private const float HandOverSeconds = 0.6f;
 
         private sealed class Fighter
@@ -34,6 +37,8 @@ namespace AlchemistsArsenal.Crafting
             public Transform Root;
             public Transform Belt;
             public float BobUntil;
+            public SpriteRenderer Art;
+            public Sprite Still;
         }
 
         private sealed class Flask
@@ -42,6 +47,7 @@ namespace AlchemistsArsenal.Crafting
             public Rigidbody2D Body;
             public Grabbable2D Grab;
             public Vector2 Home;
+            public int Slot;
             // the hand-over in flight: from where, to whom, since when
             public Fighter To;
             public Vector2 From;
@@ -83,9 +89,11 @@ namespace AlchemistsArsenal.Crafting
             var plank = new GameObject("Plank");
             plank.transform.SetParent(transform, false);
             plank.transform.localPosition = new Vector3(0f, BenchTopY, 0f);
-            PixelArt.AddSprite(plank, ShopArt.Plank(), 2, 11.4f);
+            // A small side table for the flasks; the fighters stand beside it, on the floor.
+            plank.transform.localPosition = new Vector3(TrayLocal.x, BenchTopY, 0f);
+            PixelArt.AddSprite(plank, ShopArt.Bench("bench_small"), 2, 12.4f);
             var top = plank.AddComponent<EdgeCollider2D>();
-            top.points = new[] { new Vector2(-6f, 0f), new Vector2(6f, 0f) };
+            top.points = new[] { new Vector2(-2.3f, 0f), new Vector2(2.1f, 0f) };
             top.sharedMaterial = PhysicsMaterials.Wood;
             GameLayers.Assign(plank, GameLayers.ShopStatic);
 
@@ -117,7 +125,7 @@ namespace AlchemistsArsenal.Crafting
         public Vector2 FighterWorld(string heroId)
         {
             Fighter f = FighterOf(heroId);
-            return f != null ? (Vector2)f.Root.position + new Vector2(0.45f, 1.0f) : (Vector2)transform.position;
+            return f != null ? (Vector2)f.Root.position + new Vector2(-0.35f, HandY) : (Vector2)transform.position;
         }
 
         /// <summary>A hand-over is playing (the flask on its way into a hand).</summary>
@@ -184,7 +192,13 @@ namespace AlchemistsArsenal.Crafting
             {
                 if (fighter.Root == null) continue;
                 float bob = now < fighter.BobUntil ? Mathf.Abs(Mathf.Sin((fighter.BobUntil - now) * 14f)) * 0.12f : 0f;
-                fighter.Root.GetChild(0).localPosition = new Vector3(0f, bob, 0f);
+                fighter.Art.transform.localPosition = new Vector3(0f, bob, 0f);
+                // A hand out while the flask is on its way; otherwise they breathe.
+                Sprite[] reach = Look.Frames(fighter.Still, "g"), idle = Look.Frames(fighter.Still, "i");
+                if (reach == null || idle == null) continue;
+                Flask coming = _flasks.Find(x => x.To == fighter && x.Started >= 0f);
+                MaltShared.SetArt(fighter.Art, coming != null ? reach[now - coming.Started < HandOverSeconds * 0.4f ? 0 : 1]
+                    : cut ? fighter.Still : idle[(int)(now * 1.4f + fighter.Root.localPosition.x) % idle.Length]);
             }
         }
 
@@ -213,20 +227,21 @@ namespace AlchemistsArsenal.Crafting
             foreach (ActiveOrder o in cm.Orders)
             {
                 if (string.IsNullOrEmpty(o.heroId) || FighterOf(o.heroId) != null) continue;
-                RunState s = SaveSystem.Instance != null ? SaveSystem.Instance.State : null;
-                string portrait = s?.FindHero(o.heroId)?.portraitId ?? "rookie";
+                string portrait = o.FighterId;
 
                 var root = new GameObject("Fighter_" + o.heroName);
                 root.transform.SetParent(transform, false);
-                root.transform.localPosition = new Vector2(FighterX0 + _fighters.Count * FighterGap, BenchTopY + 0.02f);
+                root.transform.localPosition = new Vector2(FighterX0 + _fighters.Count * FighterGap, FloorY - 0.06f * (_fighters.Count % 2));
+                ShopArt.AddShadow(root.transform, new Vector2(0.05f, 0.12f), 2.1f, 7, 0.9f);
                 var art = new GameObject("Art");
                 art.transform.SetParent(root.transform, false);
-                SpriteRenderer sr = PixelArt.AddSprite(art, PixelSprites.Fighter(portrait), 8, FighterWidth);
+                SpriteRenderer sr = PixelArt.AddSprite(art, PixelSprites.Standing(portrait), 8);
+                sr.color = new Color(0.93f, 0.89f, 0.86f);
                 sr.transform.localPosition = Vector3.zero;
                 var belt = new GameObject("Belt");
                 belt.transform.SetParent(art.transform, false);
-                belt.transform.localPosition = new Vector3(0.3f, -0.1f, 0f);   // the art is centred: just below the middle is the waist
-                _fighters.Add(new Fighter { HeroId = o.heroId, Name = o.heroName, Root = root.transform, Belt = belt.transform });
+                belt.transform.localPosition = new Vector3(0.35f, 2.35f, 0f);   // at the hip
+                _fighters.Add(new Fighter { HeroId = o.heroId, Name = o.heroName, Root = root.transform, Belt = belt.transform, Art = sr, Still = sr.sprite });
             }
         }
 
@@ -235,42 +250,72 @@ namespace AlchemistsArsenal.Crafting
         {
             var cm = CraftingManager.Instance;
             if (cm == null) return;
-            foreach (ActiveOrder o in cm.Orders)
+            // An order nobody ordered (the demo, the sims) has no fighter to take it: done as it is.
+            foreach (ActiveOrder o in new List<ActiveOrder>(cm.Orders))
+                if (o.stage == BrewStage.Delivery && string.IsNullOrEmpty(o.heroId)) cm.Advance(o);
+            Sync(_flasks, cm.Orders, f => f.Order, f => f.Slot, f => f.Started >= 0f,
+                 f => { if (f.Body != null) Destroy(f.Body.gameObject); }, SpawnFlask);
+        }
+
+        /// <summary>
+        /// The keyed tray sync, static so the sim runs this very code: a tray item whose
+        /// order is gone leaves with it (unless mid hand-over), each Delivery order without
+        /// one gets one on the first slot no waiting item stands on.
+        /// </summary>
+        internal static void Sync<T>(List<T> tray, IReadOnlyList<ActiveOrder> orders, Func<T, ActiveOrder> orderOf,
+                                     Func<T, int> slotOf, Func<T, bool> inFlight, Action<T> drop, Func<ActiveOrder, int, T> spawn)
+        {
+            for (int i = tray.Count - 1; i >= 0; i--)
             {
-                if (o.stage != BrewStage.Delivery || FlaskOf(o) != null) continue;
-                // An order nobody ordered (the demo, the sims) has no fighter to take it: done as it is.
-                if (string.IsNullOrEmpty(o.heroId)) { cm.Advance(o); continue; }
-                Vector2 home = (Vector2)transform.position + TrayLocal + new Vector2((_flasks.Count % 4) * 0.7f - 1.05f, 0.45f);
-                var go = new GameObject("Flask_" + o.heroName);
-                go.transform.SetParent(transform, false);
-                go.transform.position = home;
-                var rb = go.AddComponent<Rigidbody2D>();
-                rb.mass = 0.6f;
-                rb.freezeRotation = true;
-                rb.linearDamping = 0.4f;
-                var col = go.AddComponent<BoxCollider2D>();
-                col.size = new Vector2(0.45f, 0.7f);
-                col.sharedMaterial = PhysicsMaterials.Glass;
-                // The flasks on the tray pass through each other: carrying one across the
-                // tray must not shove the others off the bench.
-                col.excludeLayers = GameLayers.ShopPropMask;
-                var art = new GameObject("Art");
-                art.transform.SetParent(go.transform, false);
-                PixelArt.AddSprite(art, PixelSprites.Flask(o.element), 12, 0.7f);
-                var grab = go.AddComponent<Grabbable2D>();
-                GameLayers.Assign(go, GameLayers.ShopProp);
-                var flask = new Flask { Order = o, Body = rb, Grab = grab, Home = home };
-                grab.OnReleased += _ => OnFlaskReleased(flask);
-                _flasks.Add(flask);
-                Changed?.Invoke();
+                T t = tray[i];
+                bool held = false;
+                foreach (ActiveOrder x in orders) if (x == orderOf(t)) { held = true; break; }
+                if (inFlight(t) || held) continue;
+                drop(t);
+                tray.RemoveAt(i);
             }
+            foreach (ActiveOrder o in orders)
+            {
+                if (o.stage != BrewStage.Delivery || tray.Exists(t => orderOf(t) == o)) continue;
+                int slot = 0;
+                while (tray.Exists(t => !inFlight(t) && slotOf(t) == slot)) slot++;
+                tray.Add(spawn(o, slot));
+            }
+        }
+
+        private Flask SpawnFlask(ActiveOrder o, int slot)
+        {
+            Vector2 home = (Vector2)transform.position + TrayLocal + new Vector2((slot % 4) * 0.7f - 1.05f, 0.45f);
+            var go = new GameObject("Flask_" + o.heroName);
+            go.transform.SetParent(transform, false);
+            go.transform.position = home;
+            var rb = go.AddComponent<Rigidbody2D>();
+            rb.mass = 0.6f;
+            rb.freezeRotation = true;
+            rb.linearDamping = 0.4f;
+            var col = go.AddComponent<BoxCollider2D>();
+            col.size = new Vector2(0.45f, 0.7f);
+            col.sharedMaterial = PhysicsMaterials.Glass;
+            // The flasks on the tray pass through each other: carrying one across the
+            // tray must not shove the others off the bench.
+            col.excludeLayers = GameLayers.ShopPropMask;
+            var art = new GameObject("Art");
+            art.transform.SetParent(go.transform, false);
+            PixelArt.AddSprite(art, PixelSprites.Flask(o.element, o.FighterId), 12, 0.7f);
+            var grab = go.AddComponent<Grabbable2D>();
+            GameLayers.Assign(go, GameLayers.ShopProp);
+            var flask = new Flask { Order = o, Body = rb, Grab = grab, Home = home, Slot = slot };
+            grab.OnReleased += _ => OnFlaskReleased(flask);
+            Changed?.Invoke();
+            return flask;
         }
 
         /// <summary>Let go over the fighter it was brewed for: handed over. Anywhere else: back to the tray.</summary>
         private void OnFlaskReleased(Flask f)
         {
             if (f.Body == null || f.Started >= 0f) return;
-            Fighter over = FighterUnder(f.Body.position);
+            // Where the hand let go, not the flask: it trails a little behind a quick hand.
+            Fighter over = FighterUnder(_cam != null ? Pointer.World(_cam) : f.Body.position);
             if (over != null && f.Order.CanHandTo(over.HeroId)) { HandOver(f.Order); return; }
             Reaction = over != null ? $"That's {f.Order.heroName}'s flask, not {over.Name}'s." : "";
             f.Body.linearVelocity = Vector2.zero;
@@ -283,7 +328,7 @@ namespace AlchemistsArsenal.Crafting
         {
             foreach (var f in _fighters)
                 if (f.Root != null && Mathf.Abs(p.x - f.Root.position.x) < FighterWidth * 0.5f
-                    && p.y > f.Root.position.y - 0.2f && p.y < f.Root.position.y + 2.2f) return f;
+                    && p.y > f.Root.position.y - 0.2f && p.y < f.Root.position.y + HeadY) return f;
             return null;
         }
 

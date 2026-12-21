@@ -21,11 +21,18 @@ namespace AlchemistsArsenal.Core
         public static bool ScreenShake   { get => GetB("a11y.screenShake", true); set => SetB("a11y.screenShake", value); }
         public static float TextScale    { get => Get("a11y.textScale", 1f); set => Set("a11y.textScale", value); }
         public static bool ShowAiThinking { get => GetB("hud.aiThinking"); set => SetB("hud.aiThinking", value); }
+
+        /// <summary>The speeds a fight can be watched at.</summary>
+        public static readonly int[] ExpeditionSpeeds = { 1, 2, 4 };
+
+        /// <summary>The speed every fight starts at; anything that is not one of <see cref="ExpeditionSpeeds"/> is 1x.</summary>
         public static int DefaultExpeditionSpeed
         {
-            get => ExpeditionSpeedOverride ?? Mathf.Clamp(PlayerPrefs.GetInt("hud.expSpeed", 1), 1, 2);
-            set { PlayerPrefs.SetInt("hud.expSpeed", Mathf.Clamp(value, 1, 2)); Raise(); }
+            get => ExpeditionSpeedOverride ?? ValidSpeed(PlayerPrefs.GetInt("hud.expSpeed", 1));
+            set { PlayerPrefs.SetInt("hud.expSpeed", ValidSpeed(value)); Raise(); }
         }
+
+        public static int ValidSpeed(int speed) => Array.IndexOf(ExpeditionSpeeds, speed) >= 0 ? speed : 1;
 
         /// <summary>
         /// In-memory only, never written to PlayerPrefs. The headless playtest pins

@@ -75,7 +75,7 @@ namespace AlchemistsArsenal.Combat
             _entranceUntil = Time.time + (definition != null ? definition.EntranceSeconds : 0f);
         }
 
-        private void Update()
+        private void FixedUpdate()   // the fixed clock: the same fight at every speed
         {
             if (_walker != null) _walker.SpeedMultiplier = WalkMultiplier();
             if (IsEntering) return;

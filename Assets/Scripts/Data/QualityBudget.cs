@@ -32,7 +32,9 @@ namespace AlchemistsArsenal.Data
         public const int KilnTotal = 6;
         /// <summary>Per second too hot (the enzymes cook); per two seconds too cool (it keeps sprouting).</summary>
         public const int KilnScorch = 3, KilnCool = 1;
-        /// <summary>Green malt left waiting for the kiln, every few seconds, up to a cap.</summary>
+        /// <summary>The tray was never shaken halfway: the leaves toast unevenly.</summary>
+        public const int KilnUneven = 1;
+        /// <summary>Fresh leaves left waiting for the kiln, every few seconds, up to a cap.</summary>
         public const int MaltOverModified = 1, MaltOverCap = 4;
 
         /// <summary>The most a malting can earn: what <see cref="Systems.ActiveOrder.MaltQuality01"/> is out of.</summary>
@@ -68,6 +70,8 @@ namespace AlchemistsArsenal.Data
         public const int PourMin = 4, PourMax = 9;
         public const int PourShort = 10;
         public const int PourOverflow = 16;
+        /// <summary>The press turned so fast its pulp tore and the dregs came through.</summary>
+        public const int PourDregs = 10;
         public const int SealMin = 4, SealMax = 9;
         public const int SealMiss = 11;
         public const int SealAttempts = 2;

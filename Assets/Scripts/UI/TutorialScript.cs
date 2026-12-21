@@ -101,7 +101,7 @@ namespace AlchemistsArsenal.UI
                 Ready = () => TubStep == SteepStep.Filling && !Malt.LineReached,
                 Done = () => Malt == null || Malt.LineReached || TubStep != SteepStep.Filling,
                 Where = () => LessonTarget.At(Malt.SackBounds.center, 1.3f),
-                Say = () => "Hold the sack to pour grain up to the green band.",
+                Say = () => "Hold the sack to pour seeds up to the green band.",
             },
             new Lesson
             {
@@ -117,7 +117,7 @@ namespace AlchemistsArsenal.UI
                 Ready = () => FloatingHusk().HasValue && !Malt.Vat,
                 Done = () => !FloatingHusk().HasValue,
                 Where = () => FloatingHusk() is Vector2 h ? LessonTarget.At(h, 0.7f) : (LessonTarget?)null,
-                Say = () => "Husks float. Click them out before they spoil the steep.",
+                Say = () => "Empty husks float. Click them out before they spoil the water.",
             },
             new Lesson
             {
@@ -128,8 +128,8 @@ namespace AlchemistsArsenal.UI
                 Done = () => Malt == null || !Malt.TurnPending,
                 Where = () => LessonTarget.At(Malt.JarBounds.center, 1.4f),
                 Reveal = () => Malt.JarArea,
-                Say = () => Malt.TurnDue ? "Now: click the jar to turn the bed."
-                                         : "As it sprouts the bed packs down. Stay, and turn it while the needle is in the green.",
+                Say = () => Malt.TurnDue ? "Now: click the jar to turn the seeds."
+                                         : "As they sprout, the roots tangle. Stay, and turn them while the needle is in the green.",
             },
             new Lesson
             {
@@ -137,8 +137,8 @@ namespace AlchemistsArsenal.UI
                 Ready = () => Malt != null && Malt.CanScoop,
                 Done = () => Malt == null || !Malt.CanScoop,
                 Where = () => Malt.Carrying ? LessonTarget.At(Malt.KilnSackBounds.center, 1.1f) : LessonTarget.At(Malt.JarBounds.center, 1.4f),
-                Say = () => Malt.Carrying ? "Into the crate for the kiln."
-                                          : "Sprouted. Scoop the green malt from the jar.",
+                Say = () => Malt.Carrying ? "Into the empty basket."
+                                          : "Sprouted. Scoop the seeds from the jar.",
             },
             new Lesson
             {
@@ -146,8 +146,8 @@ namespace AlchemistsArsenal.UI
                 Ready = () => Kiln != null && Kiln.CanLoadKiln,
                 Done = () => Kiln == null || Kiln.KilnOrder != null,
                 Where = () => Kiln.Carrying ? LessonTarget.At(Kiln.KilnTrayWorld, 1.4f) : LessonTarget.At(Kiln.NextBasketBounds.center, 1.1f),
-                Say = () => Kiln.Carrying ? "Spread it on the kiln tray."
-                           : "Take the crate of green malt from the rack.",
+                Say = () => Kiln.Carrying ? "Spread the leaves on the kiln tray."
+                           : "They grew. Take the basket of leaves from the rack.",
             },
             new Lesson
             {
@@ -156,6 +156,22 @@ namespace AlchemistsArsenal.UI
                 Done = () => Kiln == null || Kiln.LogsBurning > 0 || Kiln.KilnOrder == null,
                 Where = () => Kiln.Carrying ? LessonTarget.At(Kiln.FireboxWorld, 1.1f) : LessonTarget.At(Kiln.PileWorld, 1.0f),
                 Say = () => Kiln.Carrying ? "Into the firebox." : "Feed a log to the fire. Keep the heat in the band.",
+            },
+            new Lesson
+            {
+                Id = "logs", MinLevel = 1, Station = 2, Focus = true, ClickToGo = true,
+                Ready = () => Kiln != null && Kiln.KilnOrder != null && Kiln.LogsBurning > 0 && !Kiln.Carrying,
+                Done = () => false,
+                Where = () => LessonTarget.On(Screen.Kiln.LogNote, 8f),
+                Say = () => $"Burned too many? The woodcutter sells more here, {LogStock.Bundle} logs for {LogStock.BundleCost} g.",
+            },
+            new Lesson
+            {
+                Id = "logs_out", MinLevel = 1, Station = 2,
+                Ready = () => Kiln != null && Kiln.OutOfLogs && !Kiln.Splitting,
+                Done = () => Kiln == null || !Kiln.OutOfLogs,
+                Where = () => LessonTarget.On(Screen.Kiln.LogNote, 8f),
+                Say = () => "The wood has run out. Choose how many logs, then buy them.",
             },
 
             // ------------------------------------------------------------- prep
@@ -184,8 +200,8 @@ namespace AlchemistsArsenal.UI
                 Ready = () => Pot != null && Pot.Working != null && !Pot.IsBrewComplete && !PhysicsCauldronManager.AutoStir,
                 Done = () => Pot == null || Pot.Working == null || Pot.BrewProgress01 >= 0.2f,
                 Where = () => LessonTarget.At(Pot.MouthCentre, Pot.MouthRadiusX + 0.8f),
-                Say = () => Pot.RequiredClockwise ? "Push the brew round, clockwise. Let it coast, then push again. Keep the needle green."
-                                                  : "Push the brew round, counter-clockwise. Let it coast, then push again. Keep the needle green.",
+                Say = () => Pot.RequiredClockwise ? "Hold the button and push the brew round, clockwise. Let it coast, then push again. Keep the needle green."
+                                                  : "Hold the button and push the brew round, counter-clockwise. Let it coast, then push again. Keep the needle green.",
             },
             new Lesson
             {
@@ -200,13 +216,13 @@ namespace AlchemistsArsenal.UI
             new Lesson
             {
                 Id = "pour", MinLevel = 0, Station = 5,
-                Ready = () => Bottle != null && Bottle.Working != null && Bottle.Current == BottlingBench.Step.Pour && !BottlingBench.Funnel,
+                Ready = () => Bottle != null && Bottle.Working != null && Bottle.Current == BottlingBench.Step.Pour && !BottlingBench.SelfTurning,
                 Done = () => Bottle == null || Bottle.Working == null || Bottle.Current != BottlingBench.Step.Pour,
-                Where = () => LessonTarget.At(Bottle.LadleWorld, 1.2f),
+                Where = () => LessonTarget.At(Bottle.HandleWorld, 0.9f),
                 Reveal = () => Bottle.FlaskWorldRect,
                 Say = () => Bottle.Fill01 >= BottlingBench.TargetLow
-                    ? "That's the band. Let go of the ladle."
-                    : "Drag the ladle down to pour. Stop between the gold lines.",
+                    ? "That's the band. Let go of the bar."
+                    : "Drag the press's bar side to side to turn the screw. Stop between the gold lines.",
             },
             new Lesson
             {
@@ -236,8 +252,8 @@ namespace AlchemistsArsenal.UI
                 Done = () => Delivery == null || Delivery.Waiting == null,
                 Where = () => Delivery.Waiting is ActiveOrder w ? LessonTarget.At(Delivery.FlaskWorld(w), 0.8f) : (LessonTarget?)null,
                 Reveal = () => Delivery.Waiting is ActiveOrder w
-                    ? Rect.MinMaxRect(Delivery.FighterWorld(w.heroId).x - 0.9f, Delivery.FighterWorld(w.heroId).y - 1.3f,
-                                      Delivery.FighterWorld(w.heroId).x + 0.5f, Delivery.FighterWorld(w.heroId).y + 1.0f)
+                    ? Rect.MinMaxRect(Delivery.FighterWorld(w.heroId).x - 0.9f, Delivery.FighterWorld(w.heroId).y - 2.5f,
+                                      Delivery.FighterWorld(w.heroId).x + 0.5f, Delivery.FighterWorld(w.heroId).y + 2.4f)
                     : (Rect?)null,
                 Say = () => Delivery.Waiting is ActiveOrder w ? $"Drag the flask to {w.heroName}. It is theirs to carry." : "",
             },

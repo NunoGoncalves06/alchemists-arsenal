@@ -1,6 +1,6 @@
 # Alchemist's Arsenal — Game & UI/UX Design
 
-> **Version:** 1.0, for game version 1.0.0 (2026-12-09)
+> **Version:** 2.0, for game version 2.0.0 (in preparation)
 >
 > **How to read it:** §2 and §12 describe the game as it is. §1 and §3 to §11 are the
 > original plan, kept for its reasoning; where they disagree with §12, §12 wins.
@@ -151,7 +151,7 @@ One rule, everywhere:
   `GameLoopManager.budgetRateMultiplier = 0.35` — the *budget drains slower*.
   The simulation (cauldron physics, timers) always runs at real speed.
 - **`Time.timeScale` has exactly one owner: `TimeControl`** (a Phase-1 service).
-  Only two things push requests onto it: expedition **speed** (1× / 2×) and
+  Only two things push requests onto it: expedition **speed** (1× / 2× / 4×) and
   **pause** (0×). `TimeControl` keeps a stack and restores the previous value on
   release, so "pause during 2×" resumes at 2×. Nothing else — not the tutorial,
   not the morning — ever writes `Time.timeScale`.
@@ -371,7 +371,7 @@ Each spec: **purpose · layout · components · data binding · states · motion
   - Video: resolution dropdown, fullscreen toggle, vsync, frame cap.
   - Accessibility: **Reduce Motion**, **Screen shake** toggle, **Text size**
     (S/M/L multiplier), **Colourblind element shapes** (always on, toggle just
-    enlarges them), **Expedition default speed** (1× / 2×), **Hold-to-confirm**
+    enlarges them), **Expedition default speed** (1× / 2× / 4×), **Hold-to-confirm**
     destructive actions.
 - **Components:** `PixelSlider`, `PixelToggle`, `PixelDropdown`, `Tab` ×3, `BACK`.
 - **Binding:** `SettingsService` (new, tiny) → `PlayerPrefs` + `AudioManager`
@@ -594,7 +594,7 @@ Each spec: **purpose · layout · components · data binding · states · motion
   - **Bottom party dock:** one `PortraitCard` per adventurer — portrait, HP bar,
     **current bomb** (element badge + grade), **ammo pips**, **cooldown radial**.
     Card desaturates + cracks on death.
-  - **Top-right controls:** speed `1× / 2×`, **pause**, and a **↳ reasoning**
+  - **Top-right controls:** speed `1× / 2× / 4×`, **pause**, and a **↳ reasoning**
     toggle.
   - **Always-on AI ticker (reviewer W-R2c):** a single line above the party dock
     narrating the last decision — "Rookie → Tidevial · Water ×2 vs Bark Treant".
@@ -942,7 +942,7 @@ Steep and Kiln are the two halves of malting.
   sprouting bed when it asks, scoop it out for the kiln and dry it there, holding the heat in its band
   with logs (an `AreaEffector2D` of hot air lifts the grain as it heats). The malt's
   quality is the brew's enzymes: it sets how fast the herbs dissolve in the pot.
-- **Prep:** leaves are thrown into the mortar on ballistic arcs (click, or drag
+- **Prep:** leaves are thrown into the tub on ballistic arcs (click, or drag
   them in). Once the last leaf is in, the bench says so — a pulsing arrow over the
   bowl and "NOW PRESS AND HOLD ON THE BOWL". A strike is the pestle's measured
   impact speed (ideal 6.5 m/s), and each lift is at most one strike. The gauge
@@ -960,8 +960,10 @@ Steep and Kiln are the two halves of malting.
   dissolves the herbs and brew progress scales with how much has dissolved. (This
   replaced a heat meter that the stir only fed indirectly, so "too cold" and
   "overheating" were two names for the same hand.)
-- **Bottling:** a ladle on a `HingeJoint2D` pours real droplets; the fill is the
-  droplets counted in the flask, and the glass draws that as a liquid level that
+- **Bottling:** a screw press hangs over the flask. Dragging its bar side to side turns
+  the screw, and the pulp gives up its brew as real droplets, as fast as the screw is
+  turned; past a pace the pulp tears and dark dregs come through, which costs the
+  pour. The fill is the droplets counted in the flask, and the glass draws that as a liquid level that
   rises with them, hiding each droplet once it is under the surface. Poured past
   the brim, what still comes runs over the lip and down the outside of the glass.
   A cork on a `SliderJoint2D` seats on the beat — the joint holds it on the neck's
@@ -1041,11 +1043,11 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   | Upgrade | Bench | What changes |
   |---|---|---|
   | Drying Rack (80 g) | Prep | No wilted leaves, and every one sound and potent |
-  | Auto Doser (356 g) | Bottling | A copper tank measures the brew to the line |
-  | Auto Crusher (358 g) | Prep | A brass ram strikes the leaves, clean every time |
+  | Self-turning Screw (356 g) | Bottling | A brass screw turns the press at an even pace and stops at the line |
+  | Mechanical Pestle (358 g) | Prep | A stone pestle on an iron rod strikes the leaves in the tub, clean every time |
   | Clockwork Stirrer (360 g) | Cauldron | A paddle stirs the whole brew the right way, for 90 % of its points |
   | Draught Kiln (362 g) | Kiln | Keeps its own fire in the band and dries a quarter faster |
-  | Turning Vat (364 g) | Steep | Seals at the line, skims the husks and turns the bed |
+  | Turning Vat (364 g) | Steep | Seals at the line, skims the husks with one sweep of its sieve and turns the bed |
 
 - **Road upgrades** go out with the party, in two tiers (a second-tier upgrade
   needs its first): Heavier Flasks → Tempered Glass (+25% damage each), Spare
@@ -1086,11 +1088,11 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   | Bench | What the hand does |
   |---|---|
   | Counter | Drags a job tag onto the order book (a click still takes it) |
-  | Steep | Holds the sack to pour, carries the lid onto the jar, clicks husks out, clicks the jar to turn the bed, scoops the malt into its sack |
-  | Kiln | Carries the sack to the kiln tray and logs to the firebox |
-  | Prep | Throws leaves into the bowl, presses and releases the pestle |
-  | Cauldron | Pushes the brew round in arcs, in the day's direction |
-  | Bottling | Drags the ladle down to pour, carries the cork from its dish to the neck, drags the matching label tag onto the flask |
+  | Steep | Holds the sack to pour, carries the lid onto the jar, clicks husks out into the bin, clicks the jar to turn the bed |
+  | Kiln | Carries the basket's leaves to the kiln tray and logs to the firebox |
+  | Prep | Throws leaves into the tub, presses and releases the stone pestle |
+  | Cauldron | Holds the button and pushes the brew round in arcs, in the day's direction; the spoon can be taken anywhere along it |
+  | Bottling | Turns the press's screw to fill to the line, carries the cork from its dish to the neck, drags the matching label tag onto the flask |
   | Delivery | Drags each flask to the fighter who ordered it |
 
 - **Level is the road, not the day.** `Data/Complexity.Level` is the target
@@ -1176,3 +1178,84 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
 - **Fixes.** The crusher's ram only moves up and down, so leaves cannot knock it out of its
   frame; the kiln's malt sits on the drying tray; the steeping sack hangs from a peg. Sprouted malt
   travels in one bigger crate, with or without the Steeping Vat.
+
+### 12.10 One room, real people and firewood (2.0.0)
+This replaces the look described in §12.9 and the malting in §12.7 where they differ.
+- **The art** is rendered from Quaternius's CC0 packs and saved as `Assets/Resources/Look_lib/<key>.bytes`.
+  Sources, licences and the hand-made parts are in `docs/redesign/credits.md`. Headings are
+  Vollkorn SC and text is Bitter.
+- **One room.** Each bench shows its own stretch of the same shop (`room_0` to `room_6`), so
+  moving along the benches walks down the room. The cauldron stands in the hearth.
+- **From seed to leaf.** Seeds soak in the jar, sprout in a basket that starts empty, and grow
+  leaves. The kiln dries the leaves and the stone pestle crushes them in the tub. Timings and points are the ones
+  malting had.
+- **Firewood** (`Data/LogStock`). Drying one flask's leaves takes 6 logs and a brew takes 1. Each
+  morning brings enough for the day's flasks and one spare. What is left keeps, up to 24. A note
+  pinned by the kiln sells more where they are burnt, in bundles of six for 12 gold, as many as fit.
+  With no logs and no gold for a bundle, Nell splits an old crate, which takes 5 seconds and gives 2.
+  Leaves do not lose quality for cooling while the pile is empty. Two lessons cover it, one the first
+  time at the kiln and one the first time the pile runs out.
+- **Leaves** (`PhysicsKit/LeafBody`) are two thin plates on a springy joint, with their own air drag
+  and a mesh that bends between them, in the engine's 2D physics. They flutter, overlap and pile up,
+  and a hand drawn through them moves them.
+- **Auto feeder** (`Crafting/LogFeeder`). Logs lie on a sloped rack, a gate lets one down at a time,
+  a chain belt carries it, and it pushes through a flap into the fire.
+- **The drying rack** (`Crafting/HerbRack`) hangs five tied bunches from hooks, each with its own swing.
+- **A flask for each fighter** (`Data/FlaskStyles`). Flasks are solid metal with their own corks.
+  While one fills, the Rookie's and Otho's show an X-ray of the inside, and Mira's and the
+  envoy's open a narrow glass slot with marks. Change `FlaskStyles.View` to swap them.
+- **Fire** (`Vfx/HearthFire`) plays two CC0 flame sequences with a glow and embers.
+- **People.** Fighters have eight walk frames matched to the ground they cover, and face the way
+  they walk. Story people use the same bodies and stand on a floor line.
+- **Guardians** (`UI/Screens/GuardianPlaque`). One board holds the guardian's face, its health, the
+  blow it is winding up and a slip that says what state it is in. Warnings on the ground are drawn as
+  cracks, roots and runes that fill up until the blow lands.
+- **The party page** lists the fighters on the left; picking one unrolls their muster scroll on the
+  right. It shows what they want (their element's flask), their weakness (the habit that costs them
+  most, `HeroPerks.Weakness`), what they shrug off, a breastplate for every 50 health, and bars for
+  damage, flasks, nerve and distance whose pale end is what the next level adds. Hiring presses the
+  wax seal on. Every figure is read live from the same numbers the fight uses (`HeroStats`, `HeroPerks`).
+- **Seeds** are rigid capsules the size of their picture (`MaltShared.SpawnGrain`, built on the
+  leaves' `LeafBody.Capsule`): they pile and rest on one another. As they sprout, the root and the
+  shoot are small rigid bodies of their own that grow out into free room only; where the glass is in
+  the way the root pushes its seed off it, and the picture shows a stage only once its root has grown.
+  Solid glass behind the jar's walls and floor keeps a pressed root from coming through.
+- **Old saves.** Version 5 renames the two rebuilt machines (`UpgradeCatalog.Rebuilt`): a save that
+  owned the brass mortar or the glass funnel owns the mechanical pestle or the self-turning screw.
+- **Fight speed** goes up to 4×. Fight rules run on the fixed clock, so a fight plays out the same at any speed.
+- **The story** tells who the fighters are, why each bench exists (Grandmother's rules) and what
+  happened to the children in the ice. The diary has sixteen pages.
+
+### 12.11 Bench polish (2.0.0, 2026-12-21)
+Small changes to how the benches look and move. The scoring is the one above.
+- **Husks.** A husk and a seed pass through each other (`SteepBench`, at the pour), so no seed can
+  hold a husk under and every husk floats up. Husks still bump one another and the glass, so they
+  stay apart. A clicked husk flies in an arc into a small bin at the bench's front corner and is gone.
+  The bin replaced the old husk plate.
+- **The Turning Vat's sieve.** The vat's arm holds a sieve on an iron rod (`sieve_arm`). As the lid
+  closes and the soak begins it dips in at the far wall, sweeps along the waterline and takes every
+  husk it passes, then tips them all into the bin. A husk it missed gets at most two more sweeps.
+- **The churn** turns the water all the time while the vat soaks, with a soft start.
+- **Sprouts to leaves.** In the Steep basket each seed grows a shoot with two leaves in three steps
+  over two seconds (`SteepBench.BasketSprout`, art `sprout_<element>_<1-3>`, the plant's own leaf
+  colours), then shows as the full leaf. The basket then slides to the kiln's rack and stops on its
+  spot; the kiln shows its own basket only once that one has arrived.
+- **The kiln's rack** stands its baskets a basket's width apart. Leaves the hand lays on the tray stay
+  where they were let go; the basket is left empty. Dried leaves go back into the same basket, which
+  slides off to Prep past the edge of the kiln's own view. Prep shows its basket only after that.
+- **Prep.** A dish with leaves resting in it is drawn as one picture per plant, full, half or empty
+  (`ShopArt.PrepBowl`). The pestle and the leaves it strikes are unchanged, and resting leaves sit at
+  the bottom of the bowl.
+- **The cauldron.** Stirring takes a held button. The spoon can be taken anywhere along its length,
+  not only at the surface. The clockwork paddle's rod always runs through its guide ring, and only its
+  thin neck shows in the brew.
+- **Bottling.** The flask brims after six full turns of the screw, so the gold band sits at about four
+  to five and an overflow takes six or more. The cork sits in the middle of its dish. The screw and its
+  plate are drawn inside the barrel, in front of its back staves.
+- **The road.** A fighter's ward follows the fighter. The road sheet of the evening report grows when
+  a defeat's tips need more room, and never shrinks below its usual size. The report's wax seal is a
+  richer, raised stamp.
+- **Hints.** When the mouse has been still for two seconds and no lesson is up, the spotlight points
+  at the next thing to do on the open bench (`TutorialManager.IdleHint`).
+- **Second-tier road kit** costs more: Tempered Glass 260 g, Bandolier 220 g, Hardened Leathers 240 g.
+- **The upgrade shelf** shows the Turning Vat with its sieve, and the plain jar has iron hoops.

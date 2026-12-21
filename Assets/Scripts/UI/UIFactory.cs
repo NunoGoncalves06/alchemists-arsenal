@@ -104,15 +104,29 @@ namespace AlchemistsArsenal.UI
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<TextMeshProUGUI>();
             TMP_FontAsset face = font != null ? font : UITheme.Body;
+            // Blackletter needs size: the crypt look keeps it for names and headings.
+            if (Art.Look.Now == Art.Look.Kind.Crypt && size < 24) face = UITheme.Body;
             if (face != null) t.font = face;
+            if (Art.Look.Now == Art.Look.Kind.Crypt && face == UITheme.Display) t.textPreprocessor = NoShouting;
             t.text = text;
-            t.fontSize = size * Mathf.Max(0.75f, SettingsService.TextScale) * (face == UITheme.Display ? 1.08f : 1.14f);
+            t.fontSize = size * Mathf.Max(0.75f, SettingsService.TextScale) * (face == UITheme.Display ? UITheme.DisplayScale : UITheme.BodyScale);
             t.color = OnPaper(parent) ? UITheme.OnPaper(color) : color;
             t.alignment = align;
+            t.lineSpacing = LookSkins.Leading;
             t.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
             t.textWrappingMode = TextWrappingModes.Normal;
             t.raycastTarget = false;
             return t;
+        }
+
+        // Blackletter capitals cannot be read in a row.
+        private static readonly ITextPreprocessor NoShouting = new TitleCase();
+
+        private class TitleCase : ITextPreprocessor
+        {
+            public string PreprocessText(string s) =>
+                string.IsNullOrEmpty(s) || s.IndexOf('<') >= 0 || s != s.ToUpperInvariant() ? s
+                : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(s.ToLowerInvariant());
         }
 
         /// <summary>Is the nearest material behind <paramref name="at"/> paper?</summary>

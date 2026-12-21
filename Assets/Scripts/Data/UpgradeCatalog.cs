@@ -60,9 +60,24 @@ namespace AlchemistsArsenal.Data
         public const string SteepingVat = "vat2";
         public const string DraughtKiln = "kiln2";
         public const string DryingRack = "rack2";
-        public const string BrassMortar = "mortar2";
+        public const string MechanicalPestle = "pestle2";
         public const string ClockworkStirrer = "stir2";
-        public const string GlassFunnel = "funnel2";
+        public const string TurningScrew = "screw2";
+
+        /// <summary>
+        /// Bench machines rebuilt in 2.0, by their old id and the one that replaced them: the brass ram over the
+        /// mortar became the mechanical pestle over the same mortar, the copper doser the press's self-turning screw. A save
+        /// that owns an old one owns its replacement (see <see cref="Core.SaveSystem.Migrate"/>).
+        /// </summary>
+        public static readonly (string Old, string Now)[] Rebuilt = { ("mortar2", MechanicalPestle), ("funnel2", TurningScrew) };
+
+        /// <summary>Swaps rebuilt machines' old ids in <paramref name="ids"/> for their replacements, once each.</summary>
+        public static void RenameRebuilt(System.Collections.Generic.List<string> ids)
+        {
+            if (ids == null) return;
+            foreach (var (old, now) in Rebuilt)
+                if (ids.Remove(old) && !ids.Contains(now)) ids.Add(now);
+        }
 
         /// <summary>
         /// Retired: party capacity used to be bought here on top of the hire. Hiring
@@ -76,15 +91,15 @@ namespace AlchemistsArsenal.Data
         {
             // Bench machines. Priced by when their mechanic arrives (the later, the dearer),
             // so a saver first affords one on the evening of day 3 (even with the full quick-hands bonus), and a good player owns
-            // them all near the end of road 4: see GameLoopSimulationTest.TestCurveIsAffordable.
+            // them all before the last road: see GameLoopSimulationTest.TestCurveIsAffordable.
             new UpgradeDefinition(DryingRack, "Drying Rack",
                 "Herbs hung to dry over the Prep bench. No leaf comes wilted any more, and every one is sound and potent.",
                 80, "Prep"),
-            new UpgradeDefinition(GlassFunnel, "Auto Doser",
-                "A copper tank with a tap over the flask: it measures the brew in to the line. You only cork and label.",
+            new UpgradeDefinition(TurningScrew, "Self-turning Screw",
+                "A brass screw on the press, wound by a spring: it turns at an even pace and fills the flask to the line, with no dregs. You only cork and label.",
                 356, "Bottling"),
-            new UpgradeDefinition(BrassMortar, "Auto Crusher",
-                "A brass ram on a frame over the mortar: it strikes the leaves itself, clean every time. You only put the leaves in.",
+            new UpgradeDefinition(MechanicalPestle, "Mechanical Pestle",
+                "The stone pestle on an iron rod, lifted by a wheel on a frame over the mortar: it strikes the leaves itself, clean every time. You only put the leaves in.",
                 358, "Prep"),
             new UpgradeDefinition(ClockworkStirrer, "Clockwork Stirrer",
                 "A wind-up paddle over a copper pot stirs the whole brew, the right way round. No spoon: better than a hand that keeps only the yellow, and you are free.",
@@ -93,16 +108,16 @@ namespace AlchemistsArsenal.Data
                 "A damper and a stoker: the kiln keeps its own fire in the band, and dries a quarter faster.",
                 362, "Kiln"),
             new UpgradeDefinition(SteepingVat, "Turning Vat",
-                "A copper vat with a paddle and a strainer: it seals at the line, skims the husks and turns the bed. You pour the grain in and take the malt out to its crate.",
+                "A copper vat with a paddle and a strainer: it seals at the line, skims the husks and turns the seeds. You pour the seeds in and move the sprouts into the basket on the kiln rack.",
                 364, "Steep"),
 
             new UpgradeDefinition(HeavierFlasks, "Heavier Flasks", "+25% bomb damage", 40),
             new UpgradeDefinition(SpareVials, "Spare Vials", "+5 ammo per expedition", 30),
             new UpgradeDefinition(ThickBoots, "Thick Boots", "+30 max HP for every fighter", 35),
             new UpgradeDefinition(QuickHands, "Quick Hands", "-25% bomb cooldown", 45),
-            new UpgradeDefinition(TemperedGlass, "Tempered Glass", "+25% more bomb damage", 160, requires: HeavierFlasks),
-            new UpgradeDefinition(Bandolier, "Bandolier", "+8 more ammo per expedition", 120, requires: SpareVials),
-            new UpgradeDefinition(HardLeathers, "Hardened Leathers", "+50 more max HP for every fighter", 140, requires: ThickBoots),
+            new UpgradeDefinition(TemperedGlass, "Tempered Glass", "+25% more bomb damage", 260, requires: HeavierFlasks),
+            new UpgradeDefinition(Bandolier, "Bandolier", "+8 more ammo per expedition", 220, requires: SpareVials),
+            new UpgradeDefinition(HardLeathers, "Hardened Leathers", "+50 more max HP for every fighter", 240, requires: ThickBoots),
         };
 
         public static UpgradeDefinition? Find(string id)

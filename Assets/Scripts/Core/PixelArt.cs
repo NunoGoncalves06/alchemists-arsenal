@@ -6,11 +6,10 @@ using AlchemistsArsenal.Combat;
 namespace AlchemistsArsenal.Core
 {
     /// <summary>
-    /// Runtime procedural pixel art for the Phase-0 slice — a thin layer over
+    /// Runtime procedural sprites: a thin layer over
     /// <see cref="PlaceholderArt"/> plus a solid sprite for the UI (the arenas'
     /// backdrops are <see cref="BiomeArt"/>'s).
-    /// Still not hand-drawn final art; assigning authored <c>Sprite</c>s to the
-    /// data SOs takes over (Deepening 6).
+    /// Authored <c>Sprite</c>s assigned to the data SOs take over from these.
     /// </summary>
     public static class PixelArt
     {

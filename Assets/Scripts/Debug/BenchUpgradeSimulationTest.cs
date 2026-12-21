@@ -40,7 +40,8 @@ namespace AlchemistsArsenal.DebugTools
                 float fill = BottlingBench.DoseFor(cap) / (float)cap;
                 ok &= fill >= BottlingBench.TargetLow && fill <= BottlingBench.TargetHigh;
             }
-            Check(ok, "The doser measures every flask size to inside the gold lines");
+            Check(ok, "The self-turning screw measures every flask size to inside the gold lines");
+            Check(BottlingBench.FullTurn * 0.85f < BottlingBench.DregsTurn, "The self-turning screw (and a steady hand) presses below the pace that lets dregs through");
         }
 
         private void TestCrusher()

@@ -156,7 +156,7 @@ namespace AlchemistsArsenal.UI.Stations
                 ElementType want = mix.Recipe.Steps[i];
                 bool filled = i < mix.Added.Count;
                 ElementType got = filled ? mix.Added[i] : want;
-                var icon = UIFactory.Icon(_stepRow, PixelSprites.Herb(got), 26f,
+                var icon = UIFactory.Icon(_stepRow, MaltArt.Leaf(got, true), 26f,
                     filled ? (got == want ? Color.white : UITheme.Alpha(UITheme.Danger, 0.9f)) : UITheme.Alpha(Color.white, 0.35f));
                 UIFactory.Flex(icon.gameObject, 0f, 0f, minWidth: 28f, minHeight: 28f);
                 _stepIcons.Add(icon.rectTransform);

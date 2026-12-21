@@ -30,7 +30,34 @@ namespace AlchemistsArsenal.Core
         };
 
         /// <summary>Where the Cauldron sits in <see cref="BenchCentres"/> (it is built by the world, not as a bench).</summary>
-        private const int CauldronIndex = 4;
+        private const int CauldronIndex = 4, BottlingIndex = 5;
+
+        /// <summary>The hearth's floor, from the Cauldron bench's centre (room_4): the trivet's near feet stand on it.</summary>
+        public const float HearthFloorY = -3.1f;
+
+        /// <summary>Where a framed bench's work is fitted on the screen: the bench column, clear of the caption under it.</summary>
+        public static readonly Rect FrameArea = Rect.MinMaxRect(0.205f, 0.225f, 0.80f, 0.965f);
+
+        /// <summary>The most a bench's camera zooms in: the room behind is painted for zoom 1.</summary>
+        public const float MaxZoom = 1.8f;
+
+        /// <summary>
+        /// What a bench's camera shows whole, from the bench's centre; the benches without one
+        /// are laid out to fill the column at zoom 1 already. Everything is drawn at one real
+        /// scale (<see cref="RealSize"/>), so the pot is small in its hearth and is zoomed in on;
+        /// at Bottling the pour frames the T-bar, the spout, the flask under it and the fill
+        /// gauge (the press's left posts may leave the view; the bar must stay in reach, which
+        /// caps it near 1.4x), and sealing and labelling only need the flask, the cork dish,
+        /// the tag rail and the spare flasks, so they zoom in further.
+        /// </summary>
+        public static readonly Rect CauldronFrame = Rect.MinMaxRect(-2.9f, -3.3f, 2.9f, 2.1f);
+        public static readonly Rect BottlingCloseFrame = Rect.MinMaxRect(-0.9f, -2.2f, 5.1f, 1.4f);
+        public static readonly Rect BottlingPourFrame = Rect.MinMaxRect(-4.0f, -1.25f, 1.6f, 3.85f);
+
+        private int _focused = -1;
+        private Rect _frame;
+
+        private const float BenchGap = 16f, RoomPpu = 100f;
 
         /// <summary>The station column, top bar to the bottom of the screen, as a fraction of the screen.</summary>
         public static readonly Rect WorldViewport = new Rect(0.085f, 0f, 0.615f, 0.935f);
@@ -63,13 +90,13 @@ namespace AlchemistsArsenal.Core
             WorldCamera = camGo.AddComponent<Camera>();
             WorldCamera.orthographic = true;
             // As wide as before the HUD strip went; the extra height is more of the room.
-            WorldCamera.orthographicSize = 3.4f * 0.935f / 0.70f;
+            WorldCamera.orthographicSize = Look.On ? Look.FullOrtho : 3.4f * 0.935f / 0.70f;
             WorldCamera.clearFlags = CameraClearFlags.SolidColor;
             WorldCamera.backgroundColor = new Color(0.07f, 0.05f, 0.09f);
             WorldCamera.depth = -1;
-            WorldCamera.rect = WorldViewport;
+            WorldCamera.rect = Look.On ? new Rect(0f, 0f, 1f, 1f) : WorldViewport;
             Rig = camGo.AddComponent<CameraRig>();
-            Rig.Configure(new Vector3(BenchCentres[0].x, BenchCentres[0].y - ViewDrop, -10f));
+            Rig.Configure(View(BenchCentres[0]));
 
             int day = SaveSystem.Instance != null && SaveSystem.Instance.State != null ? SaveSystem.Instance.State.day : 1;
             VfxWorld.Create(transform, seed: 1000 + day);
@@ -98,9 +125,53 @@ namespace AlchemistsArsenal.Core
         public void Focus(int index, bool instant = false)
         {
             if (Rig == null || index < 0 || index >= BenchCentres.Length) return;
-            Vector2 c = BenchCentres[index];
-            Rig.PanTo(new Vector3(c.x, c.y - ViewDrop, -10f), instant || Application.isBatchMode ? 0f : 0.45f);
+            _focused = index;
+            _frame = FrameOf(index);
+            Glide(instant || Application.isBatchMode ? 0f : 0.45f);
         }
+
+        /// <summary>What bench <paramref name="index"/>'s camera frames now (an empty rect: the whole column).</summary>
+        public Rect FrameOf(int index) => index switch
+        {
+            CauldronIndex => CauldronFrame,
+            BottlingIndex when Bottling != null => Bottling.Current == BottlingBench.Step.Pour ? BottlingPourFrame : BottlingCloseFrame,
+            _ => default,
+        };
+
+        /// <summary>How far the camera zooms in to fit <paramref name="frame"/> into <see cref="FrameArea"/>.</summary>
+        public static float ZoomFor(Rect frame) => Mathf.Clamp(Mathf.Min(
+            FrameArea.width * 2f * Look.FullOrtho * Look.Aspect / frame.width,
+            FrameArea.height * 2f * Look.FullOrtho / frame.height), 1f, MaxZoom);
+
+        /// <summary>The camera's place that puts the middle of <paramref name="frame"/> (from <paramref name="bench"/>) in the middle of <see cref="FrameArea"/>.</summary>
+        public static Vector3 FramedView(Vector2 bench, Rect frame, float size)
+        {
+            Vector2 c = bench + frame.center + Look.ShiftFor(FrameArea.center, size);
+            return new Vector3(c.x, c.y, -10f);
+        }
+
+        private void Glide(float seconds)
+        {
+            Vector2 c = BenchCentres[_focused];
+            if (Look.On && _frame.width > 0f)
+            {
+                float size = Look.FullOrtho / ZoomFor(_frame);
+                Rig.PanTo(FramedView(c, _frame, size), size, seconds);
+            }
+            else Rig.PanTo(View(c), Look.On ? Look.FullOrtho : 0f, seconds);
+        }
+
+        private void Update()
+        {
+            if (Rig == null || _focused < 0) return;
+            Rect f = FrameOf(_focused);
+            if (f == _frame) return;
+            _frame = f;   // a step that works on small things zooms in on them, and back out after
+            Glide(Application.isBatchMode ? 0f : 0.6f);
+        }
+
+        private static Vector3 View(Vector2 bench) =>
+            new Vector3(bench.x + Look.CameraShift.x, bench.y - ViewDrop + Look.CameraShift.y, -10f);
 
         private T NewBench<T>(string name, Vector2 centre) where T : Component
         {
@@ -113,6 +184,31 @@ namespace AlchemistsArsenal.Core
         /// <summary>A stone wall behind everything and a boarded floor under the pot.</summary>
         private void BuildRoom()
         {
+            if (Look.On)
+            {
+                // One long room, a section of it behind each bench, so walking from one bench
+                // to the next walks past the wall between them. The two end sections are
+                // longer on the outside, for windows wider than 16:9.
+                for (int i = 0; i < BenchCentres.Length; i++)
+                {
+                    string key = "room_" + i;
+                    if (!PixelCanvas.TryGet(key, out Sprite part))   // kept: the shop is built again every day
+                    {
+                        Texture2D tex = NewArt.Texture(key);
+                        tex.Apply(false, true);
+                        part = PixelCanvas.Keep(key, Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), RoomPpu, 0, SpriteMeshType.FullRect));
+                    }
+                    float over = part.rect.width / RoomPpu - BenchGap;
+                    var room = new GameObject("Room_" + i);
+                    room.transform.SetParent(transform, false);
+                    room.transform.position = new Vector3(BenchCentres[i].x + (i == 0 ? -over : over) * 0.5f, -ViewDrop + Look.CameraShift.y, 2f);
+                    var sr = room.AddComponent<SpriteRenderer>();
+                    sr.sprite = part;
+                    sr.sharedMaterial = SpriteMaterials.For(sr.sprite);
+                    sr.sortingOrder = -20;
+                }
+                return;
+            }
             Sprite wall = ShopArt.Wall();
             float tileW = wall.bounds.size.x * 1.5f, tileH = wall.bounds.size.y * 1.5f;
             for (float x = BenchCentres[0].x - 8f; x <= BenchCentres[BenchCentres.Length - 1].x + 8f; x += tileW)
@@ -174,7 +270,7 @@ namespace AlchemistsArsenal.Core
         {
             var potGo = new GameObject("Cauldron");
             potGo.transform.SetParent(transform, false);
-            potGo.transform.position = centre + new Vector2(0f, -0.55f);
+            potGo.transform.position = centre + new Vector2(0f, HearthFloorY + CauldronView.TrivetFeet * CauldronView.PotScale);   // the trivet's feet on the hearth
             potGo.transform.localScale = Vector3.one * CauldronView.PotScale;
             Cauldron = potGo.AddComponent<PhysicsCauldronManager>();
             var view = potGo.AddComponent<CauldronView>();
@@ -187,7 +283,7 @@ namespace AlchemistsArsenal.Core
             liquid.Build(1.86f);
 
             // The view knows where the mouth is; the pot needs that to map the pointer.
-            Vector2 mouth = (Vector2)potGo.transform.position + ShopArt.MouthOffset * CauldronView.PotScale;
+            Vector2 mouth = (Vector2)potGo.transform.position + CauldronView.MouthFromOrigin;   // the pot sits down in the trivet's ring
             float rx = ShopArt.LiquidRX / ShopArt.PPU * CauldronView.PotScale;
             float ry = ShopArt.LiquidRY / ShopArt.PPU * CauldronView.PotScale;
             Cauldron.ConfigureSurface(WorldCamera, mouth, rx, ry, liquid);

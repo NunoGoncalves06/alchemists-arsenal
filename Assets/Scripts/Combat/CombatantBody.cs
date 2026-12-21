@@ -48,7 +48,7 @@ namespace AlchemistsArsenal.Combat
         /// per-instance event needed; this rides the existing death path).</summary>
         public static event Action<CombatantBody> OnAnyDied;
 
-        /// <summary>Global damage feed — the expedition HUD's floating damage numbers.</summary>
+        /// <summary>Global damage feed, for anything that listens for hits. Damage shows as flags in the expedition HUD's top-left corner, not as numbers over heads.</summary>
         public static event Action<CombatantBody, DamageInfo> OnAnyDamaged;
 
         /// <summary>Global feed of fighters leaving the road out of flasks (telemetry, HUD).</summary>

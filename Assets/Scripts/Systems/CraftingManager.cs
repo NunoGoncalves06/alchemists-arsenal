@@ -81,6 +81,23 @@ namespace AlchemistsArsenal.Systems
         public ActiveOrder StartOrder(Data.ContractRecord job)
         {
             if (job == null) return null;
+            // One order per fighter. One already past its first stage (or in the jar) keeps going; a fresh one is replaced.
+            if (!string.IsNullOrEmpty(job.heroId))
+            {
+                ActiveOrder old = OrderFor(job.heroId);
+                bool started = old != null && (old.stage != FirstStage || old.steepStep != SteepStep.Waiting
+                    || (old.Mixture != null && (old.Mixture.Added.Count > 0 || old.Mixture.Ground))
+                    || Crafting.PrepBench.Instance?.Working == old
+                    || Crafting.SteepBench.Instance?.TubOrder == old
+                    || Crafting.KilnBench.Instance?.KilnOrder == old);
+                if (started)
+                {
+                    // Kept as it is: the recipe is already in the pot, so only the job record moves; no second Counter bonus.
+                    old.contract = job;
+                    return old;
+                }
+                _orders.RemoveAll(o => o.heroId == job.heroId);
+            }
             string orderId = "ORD-" + UnityEngine.Random.Range(1000, 9999);
             int level = Data.Complexity.Level();
             var order = new ActiveOrder(orderId, job.PotionName, job.element)
@@ -95,14 +112,14 @@ namespace AlchemistsArsenal.Systems
                     Data.RecipeBook.VariantFor(job.element, _orders.FindAll(o => string.IsNullOrEmpty(job.heroId) || o.heroId != job.heroId).ConvertAll(o => o.element))),
             };
             order.potionName = order.Mixture.Recipe.Name;   // each fighter's own take, never three "Fire Flask"s
-            // Before the road has a Malting bench, the grain comes from the miller
-            // already malted: full enzymes, and the malt's share of the score, so a
+            // Before the road has the Steep and Kiln benches, the kettleleaf comes
+            // ready dried: full strength, and the leaf's share of the score, so a
             // first-road flask can still reach Perfect.
             if (!Data.Complexity.MaltingOn(level))
             {
                 order.MaltQuality01 = 1f;
                 order.maltPoints = Data.QualityBudget.MaltMax;
-                order.ApplyBonus(Data.QualityBudget.MaltMax, "Malting", "Malted grain from the miller");
+                order.ApplyBonus(Data.QualityBudget.MaltMax, "Kettleleaf", "Dried leaf from last year's harvest");
             }
             _orders.Add(order);
             OnOrderStarted?.Invoke(order);
@@ -140,6 +157,9 @@ namespace AlchemistsArsenal.Systems
             return n;
         }
 
+        /// <summary>True while <paramref name="o"/> is still one of today's orders (benches drop what was replaced).</summary>
+        public bool Holds(ActiveOrder o) => o != null && _orders.Contains(o);
+
         public ActiveOrder OrderFor(string heroId)
         {
             if (string.IsNullOrEmpty(heroId)) return null;
@@ -149,13 +169,14 @@ namespace AlchemistsArsenal.Systems
 
         /// <summary>
         /// The flask <paramref name="heroId"/> goes out with: the one handed to them at
-        /// Delivery, or else their own order as far as it got (the clock ran out).
+        /// Delivery. An unfinished or undelivered flask is never carried: null, so the
+        /// fighter goes out with Raw Sludge.
         /// </summary>
         public ActiveOrder CarriedBy(string heroId)
         {
             if (string.IsNullOrEmpty(heroId)) return null;
-            foreach (ActiveOrder o in _orders) if (o.deliveredTo == heroId) return o;
-            return OrderFor(heroId);
+            foreach (ActiveOrder o in _orders) if (o.Finished && o.deliveredTo == heroId) return o;
+            return null;
         }
 
         /// <summary>Every order taken today is sealed, labelled and handed over.</summary>

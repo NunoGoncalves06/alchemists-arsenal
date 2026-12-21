@@ -14,12 +14,13 @@ namespace AlchemistsArsenal.UI
     /// AI ticker (<c>[floor]</c> — cat 8 visible), speed control via
     /// <see cref="TimeControl"/>, result slab.
     /// </summary>
-    public class ExpeditionHudScreen : GameScreen
+    public partial class ExpeditionHudScreen : GameScreen
     {
         private TextMeshProUGUI _banner, _ticker, _slab;
-        private Image _bossFill; private RectTransform _pips;
+        private GuardianPlaque _plaque;
         private RectTransform _dock;
-        private Button _speed1, _speed2, _pause, _continueBtn;
+        private Button _pause, _continueBtn;
+        private readonly Button[] _speedBtns = new Button[SettingsService.ExpeditionSpeeds.Length];
         private RectTransform _slabPanel;
 
         private ExpeditionWorld _world;
@@ -58,7 +59,8 @@ namespace AlchemistsArsenal.UI
         public string TipsText => _tips != null && _tips.gameObject.activeSelf ? _tips.text : "";
         private TimeControl.Handle _pauseHandle;
         private TimeControl.Handle _speedHandle;
-        private bool _paused, _fast;
+        private bool _paused;
+        private int _speed = 1;
 
         protected override void Build()
         {
@@ -71,50 +73,23 @@ namespace AlchemistsArsenal.UI
             _banner.font = UITheme.Display;
             UIFactory.Stretch(_banner.rectTransform, 6f);
 
-            var bossBg = UIFactory.Bar(transform, UITheme.Ground, UITheme.Danger, out _bossFill);
-            bossBg.rectTransform.anchorMin = new Vector2(0.3f, 0.83f); bossBg.rectTransform.anchorMax = new Vector2(0.7f, 0.86f);
-            bossBg.rectTransform.offsetMin = bossBg.rectTransform.offsetMax = Vector2.zero;
-            bossBg.gameObject.SetActive(false);
-            _bossBar = bossBg;
-
-            // The boss phase strip. It used to be four bare stripes with no captions:
-            // you could see one light up and had no way to know what it meant or
-            // whether anything was actually happening (playtest: "weird stripes that
-            // don't have description"). Each segment is named now, and the line under
-            // it says what the live phase is doing to your damage.
-            var pipsStack = UIFactory.HStack(transform, 4f);
-            _pips = (RectTransform)pipsStack.transform;
-            _pips.anchorMin = new Vector2(0.3f, 0.785f); _pips.anchorMax = new Vector2(0.7f, 0.825f);
-            _pips.offsetMin = _pips.offsetMax = Vector2.zero;
-            foreach (var name in new[] { "NEUTRAL", "ENRAGED", "WARD", "RECOVER" })
-            {
-                var pip = UIFactory.Panel(_pips, UITheme.SurfaceHi, name);
-                UIFactory.Flex(pip.gameObject, 1f, 1f, minHeight: 22f);
-                var label = UIFactory.Label(pip.transform, name, UITheme.SizeTiny, UITheme.TextLow,
-                    TextAlignmentOptions.Center, true);
-                label.characterSpacing = 2f;
-                UIFactory.Stretch(label.rectTransform, 2f);
-                _pipLabels.Add(label);
-            }
-            _pips.gameObject.SetActive(false);
-
-            _bossPhaseText = UIFactory.Label(transform, "", UITheme.SizeSmall, UITheme.TextMid,
-                TextAlignmentOptions.Center);
-            UIFactory.Place(_bossPhaseText.rectTransform, 0.22f, 0.735f, 0.78f, 0.782f);
-            _bossPhaseText.gameObject.SetActive(false);
+            _plaque = GuardianPlaque.Create(transform);
 
             // controls
             var ctrl = UIFactory.HStack(transform, 6f);
             var crt = (RectTransform)ctrl.transform;
             crt.anchorMin = new Vector2(0.86f, 0.9f); crt.anchorMax = new Vector2(0.99f, 0.97f);
             crt.offsetMin = crt.offsetMax = Vector2.zero;
-            _speed1 = MiniBtn(ctrl.transform, "1x", () => SetFast(false));
-            _speed2 = MiniBtn(ctrl.transform, "2x", () => SetFast(true));
+            for (int i = 0; i < _speedBtns.Length; i++)
+            {
+                int speed = SettingsService.ExpeditionSpeeds[i];
+                _speedBtns[i] = MiniBtn(ctrl.transform, speed + "x", () => SetSpeed(speed));
+            }
             _pause = MiniBtn(ctrl.transform, "", TogglePause);
             BuildPauseIcons(_pause.transform);
 
             // No NEXT WAVE button. Since a road is only won by clearing every wave,
-            // skipping one was a silent forfeit dressed as a fast-forward. The 2x
+            // skipping one was a silent forfeit dressed as a fast-forward. The
             // speed control is the answer to "waves drag".
 
             // The AI ticker gets its own slab so it reads as HUD rather than as text
@@ -129,6 +104,8 @@ namespace AlchemistsArsenal.UI
             _dock.anchorMin = new Vector2(0f, 0f); _dock.anchorMax = new Vector2(1f, 0.16f);
             _dock.offsetMin = _dock.offsetMax = Vector2.zero;
 
+            if (Art.Look.On) PlaceLook(top, ctrl, tickerBg);
+
             // The guardian's title card: its name and what it is, as it arrives.
             _title = UIFactory.Root(transform, "BossTitle");
             // The lower third: the boss is arriving in the middle of the arena, not behind a card.
@@ -136,11 +113,11 @@ namespace AlchemistsArsenal.UI
             _titleGroup = _title.gameObject.AddComponent<CanvasGroup>();
             _titleGroup.blocksRaycasts = false;
             _titleGroup.interactable = false;
-            var titleBack = UIFactory.Panel(_title, UITheme.Alpha(UITheme.Ground, 0.5f), "Back");
+            var titleBack = UIFactory.Panel(_title, UITheme.Surface, "Back");
             UIFactory.Place(titleBack.rectTransform, 0f, 0f, 1f, 1f);
             _titleName = UIFactory.Title(_title, "", UITheme.SizeDisplay + 8, UITheme.Candle, TextAlignmentOptions.Center);
             UIFactory.Place(_titleName.rectTransform, 0.02f, 0.40f, 0.98f, 0.96f);
-            var rule = UIFactory.Panel(_title, UITheme.Alpha(UITheme.Danger, 0.9f), "Rule");
+            var rule = UIFactory.Panel(_title, UITheme.Brass, "Rule");
             UIFactory.Place(rule.rectTransform, 0.3f, 0.36f, 0.7f, 0.375f);
             _titleEpithet = UIFactory.Label(_title, "", UITheme.SizeHeading, UITheme.TextMid, TextAlignmentOptions.Center, true);
             _titleEpithet.characterSpacing = 6f;
@@ -159,11 +136,12 @@ namespace AlchemistsArsenal.UI
             var cbrt = _continueBtn.image.rectTransform;
             cbrt.anchorMin = new Vector2(0.4f, 0.3f); cbrt.anchorMax = new Vector2(0.6f, 0.38f);
             cbrt.offsetMin = cbrt.offsetMax = Vector2.zero;
+            if (Art.Look.On) PlaceSlab();
+            // Up to four tips (every missing need, then the gold to earn) must fit the slab.
+            _tips.fontSizeMax = _tips.fontSize; _tips.fontSizeMin = _tips.fontSize * 0.55f; _tips.enableAutoSizing = true;
             _slabPanel.gameObject.SetActive(false);
         }
 
-        private Image _bossBar;
-        private TextMeshProUGUI _bossPhaseText;
         private RectTransform _title;
         private CanvasGroup _titleGroup;
         private TextMeshProUGUI _titleName, _titleEpithet;
@@ -172,7 +150,6 @@ namespace AlchemistsArsenal.UI
 
         /// <summary>Seconds the title card stays up (fade in, hold, fade out).</summary>
         public const float TitleSeconds = 3.2f;
-        private readonly List<TextMeshProUGUI> _pipLabels = new List<TextMeshProUGUI>();
 
         private Button MiniBtn(Transform p, string t, System.Action a)
         {
@@ -201,9 +178,9 @@ namespace AlchemistsArsenal.UI
             _slabPanel.gameObject.SetActive(false);
             _title.gameObject.SetActive(false);
             _titleFor = null;
-            _lastBanner = ""; _lastBossFill = -1f; _lastPip = -1;
-            _paused = false; _fast = false;
-            SetFast(SettingsService.DefaultExpeditionSpeed == 2);
+            _lastBanner = "";
+            _paused = false;
+            SetSpeed(SettingsService.DefaultExpeditionSpeed);
 
             _ai.Clear();
             _throwerNames.Clear();
@@ -221,7 +198,8 @@ namespace AlchemistsArsenal.UI
             // frame it is shown — so the first afternoon frame showed yesterday's
             // banner ("Cinder Peaks — WAVE 3/3" on a Whispering Woods replay) and
             // yesterday's last ticker line. Paint today's state now.
-            _ticker.text = "";
+            Tick("");
+            _ticker.transform.parent.gameObject.SetActive(true);
             Refresh();
         }
 
@@ -254,6 +232,8 @@ namespace AlchemistsArsenal.UI
                 string who = record != null ? record.displayName : (i == 0 ? _world.FighterName : "Rookie");
                 string whoId = record != null ? record.portraitId : (i == 0 ? _world.FighterId : "rookie");
                 _throwerNames[body] = who;
+
+                if (Art.Look.On) { LookCard(i, body, who, whoId); continue; }
 
                 Image card = UIKit.Surface(row.transform, out Transform inner,
                     UITheme.Alpha(UITheme.Leather, 0.95f), UITheme.Line, "Card");
@@ -306,8 +286,6 @@ namespace AlchemistsArsenal.UI
         }
 
         private string _lastBanner = "";
-        private float _lastBossFill = -1f;
-        private int _lastPip = -1;
 
         private void Update() => Refresh();
 
@@ -317,25 +295,11 @@ namespace AlchemistsArsenal.UI
             var exp = _world.Expedition;
 
             bool boss = exp.Phase == ExpeditionPhase.BossFight && exp.BossInstance != null;
-            if (_bossBar.gameObject.activeSelf != boss) _bossBar.gameObject.SetActive(boss);
-            if (_pips.gameObject.activeSelf != boss) _pips.gameObject.SetActive(boss);
-            if (_bossPhaseText != null && _bossPhaseText.gameObject.activeSelf != boss)
-                _bossPhaseText.gameObject.SetActive(boss);
+            _plaque.Show(boss ? exp.BossInstance : null);
 
             string banner;
             if (boss)
             {
-                var bb = exp.BossInstance.GetComponent<CombatantBody>();
-                var bp = exp.BossInstance.GetComponent<BossPhaseManager>();
-                float f = bb != null && bb.MaxHP > 0 ? (float)bb.CurrentHP / bb.MaxHP : 0f;
-                if (!Mathf.Approximately(f, _lastBossFill)) { _bossFill.fillAmount = f; _lastBossFill = f; }
-                int pip = bp != null ? (int)bp.CurrentPhase : 0;
-                if (pip != _lastPip)
-                {
-                    SetPips(pip);
-                    if (_bossPhaseText != null) _bossPhaseText.text = DescribePhase(bp);
-                    _lastPip = pip;
-                }
                 banner = BossName();
                 ShowTitle(exp.BossInstance);
             }
@@ -385,34 +349,11 @@ namespace AlchemistsArsenal.UI
             return biome != null && biome.HasBoss ? biome.Boss.DisplayName.ToUpperInvariant() : "THE GUARDIAN";
         }
 
-        private void SetPips(int active)
+        /// <summary>A line on the ticker's plate; with nothing to say there is no plate.</summary>
+        private void Tick(string line)
         {
-            for (int i = 0; i < _pips.childCount; i++)
-            {
-                var img = _pips.GetChild(i).GetComponent<Image>();
-                if (img != null) img.color = i == active ? UITheme.Witch : UITheme.SurfaceHi;
-                if (img is SkinImage m) m.Skin = SkinImage.For(img.color);
-                if (i < _pipLabels.Count && _pipLabels[i] != null)
-                    _pipLabels[i].color = i == active ? UITheme.TextHi : UITheme.TextLow;
-            }
-        }
-
-        /// <summary>What the boss's current phase actually does to you, in one line.</summary>
-        private static string DescribePhase(BossPhaseManager bp)
-        {
-            if (bp == null) return "";
-            switch (bp.CurrentPhase)
-            {
-                case BossPhase.Enraged:
-                    return "Enraged: hurt, and hitting faster for it. Keep your distance.";
-                case BossPhase.ElementalWard:
-                    return $"Elemental ward: shrugging off <b>{bp.WardElement}</b> " +
-                           $"(x{bp.WardMultiplier:0.00} damage). Throw something else.";
-                case BossPhase.Recovering:
-                    return "Recovering: the ward just dropped. This is the window.";
-                default:
-                    return "Neutral: measured attacks, nothing resisted.";
-            }
+            _ticker.text = line;
+            _ticker.transform.parent.GetComponent<Image>().enabled = line.Length > 0;
         }
 
         private void OnThrow(BombThrowRequest r)
@@ -422,18 +363,18 @@ namespace AlchemistsArsenal.UI
             // buyer (ExpeditionWorld.FighterName) for every throw, so a customer
             // who never left the shop was credited with the whole party's work.
             if (r.Thrower == null || !_throwerNames.TryGetValue(r.Thrower, out string who)) who = "The party";
-            _ticker.text = $"{who} throws <b>{r.Bomb.DisplayName}</b> ({r.Bomb.Element})";
+            Tick($"{who} throws <b>{r.Bomb.DisplayName}</b> ({r.Bomb.Element})");
             if (r.Thrower != null && _cards.TryGetValue(r.Thrower, out FighterCard card))
                 FloatUp(card.Above, "THROW", UITheme.Element(r.Bomb.Element), UITheme.SizeTiny, 0.7f, 0f, 0.3f);
         }
 
         private void OnDetonated(DetonationInfo d)
         {
-            string adv = d.HadElementalAdvantage ? "  <color=#f6d873>×2!</color>" : "";
+            string adv = d.HadElementalAdvantage ? "  <color=#a32a14>×2!</color>" : "";
             string line = $"{d.Element} bomb — {d.TotalDamage} dmg to {d.HitCount}{adv}";
             // Over the thrower's head; the ticker keeps it only when nobody can be named.
             if (d.Thrower != null && _toasts.TryGetValue(d.Thrower, out WorldToast toast) && toast != null) toast.Set(line);
-            else _ticker.text = line;
+            else Tick(line);
             if (d.Thrower == null || !_cards.TryGetValue(d.Thrower, out FighterCard card) || d.TotalDamage <= 0) return;
             card.Total += d.TotalDamage;
             card.Damage.text = $"DMG {card.Total}";
@@ -446,34 +387,52 @@ namespace AlchemistsArsenal.UI
         /// <summary>A word that rises out of <paramref name="strip"/> and fades.</summary>
         private static void FloatUp(RectTransform strip, string text, Color color, int size, float seconds, float x0, float x1)
         {
-            var label = UIFactory.Label(strip, text, size, color, TextAlignmentOptions.Center, true);
+            // In a look the words stand on the road itself, so they come on a slip of their own.
+            Image chip = Art.Look.On ? UIFactory.Panel(strip, UITheme.Parchment, "Chip") : null;
+            var label = UIFactory.Label(chip != null ? chip.transform : strip, text, size, color, TextAlignmentOptions.Center, true);
             label.raycastTarget = false;
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            UIFactory.Place(label.rectTransform, x0, 0f, x1, 0.6f);
-            label.gameObject.AddComponent<Rise>().Init(seconds);
+            RectTransform moving = label.rectTransform;
+            if (chip != null)
+            {
+                chip.raycastTarget = false;
+                label.color = UITheme.OnPaper(color);
+                UIFactory.Stretch(label.rectTransform);
+                moving = chip.rectTransform;
+            }
+            UIFactory.Place(moving, x0, 0f, x1, 0.6f);
+            if (chip != null)
+            {
+                moving.anchorMin = moving.anchorMax = new Vector2((x0 + x1) * 0.5f, 0.3f);
+                moving.sizeDelta = label.GetPreferredValues(text) + new Vector2(14f, 4f);
+            }
+            moving.gameObject.AddComponent<Rise>().Init(seconds);
         }
 
         private sealed class Rise : MonoBehaviour
         {
             private float _t, _life;
             private TextMeshProUGUI _label;
+            private Image _chip;
             private Vector2 _from;
 
             public void Init(float life)
             {
                 _life = life;
-                _label = GetComponent<TextMeshProUGUI>();
+                _label = GetComponentInChildren<TextMeshProUGUI>();
+                _chip = GetComponent<Image>();
                 _from = ((RectTransform)transform).anchoredPosition;
             }
 
             private void Update()
             {
-                _t += Time.deltaTime;   // game time: held while paused, quicker at 2x, like the hits it reports
+                _t += TimeControl.ReadingDeltaTime;
                 float k = Mathf.Clamp01(_t / _life);
                 ((RectTransform)transform).anchoredPosition = _from + new Vector2(0f, 34f * k);
                 Color c = _label.color;
                 c.a = 1f - k * k;
                 _label.color = c;
+                if (_chip != null) _chip.color = UITheme.Alpha(_chip.color, 0.88f * c.a);
                 if (k >= 1f) Destroy(gameObject);
             }
         }
@@ -487,8 +446,12 @@ namespace AlchemistsArsenal.UI
             ExpeditionReport report = _world != null && _world.Telemetry != null ? _world.Telemetry.Report : null;
             _tips.gameObject.SetActive(!won && report != null);
             // With tips under it the title moves up out of their way.
-            if (_tips.gameObject.activeSelf) UIFactory.Place(_slab.rectTransform, 0f, 0.54f, 1f, 0.72f);
-            else UIFactory.Stretch(_slab.rectTransform);
+            if (Art.Look.Now == Art.Look.Kind.Library) _ticker.transform.parent.gameObject.SetActive(false);   // the banner hangs there now
+            if (!Art.Look.On)
+            {
+                if (_tips.gameObject.activeSelf) UIFactory.Place(_slab.rectTransform, 0f, 0.54f, 1f, 0.72f);
+                else UIFactory.Stretch(_slab.rectTransform);
+            }
             if (!_tips.gameObject.activeSelf) return;
             var facts = DefeatTips.Facts.From(report, SaveSystem.Instance != null ? SaveSystem.Instance.State : null, _road);
             var lines = new List<string>();
@@ -496,18 +459,18 @@ namespace AlchemistsArsenal.UI
             _tips.text = string.Join("\n", lines);
         }
 
-        private void SetFast(bool fast)
+        private void SetSpeed(int speed)
         {
-            // A speed is a way back into the fight: pressing 1x or 2x while paused plays.
+            // A speed is a way back into the fight: pressing one while paused plays.
             if (_paused)
             {
                 _paused = false;
                 _pauseHandle.Dispose();
             }
-            _fast = fast;
+            _speed = speed;
             _speedHandle.Dispose();
             if (TimeControl.Instance != null && !_paused)
-                _speedHandle = TimeControl.Instance.Push(fast ? 2f : 1f, "expedition-speed");
+                _speedHandle = TimeControl.Instance.Push(speed, "expedition-speed");
             Recolor();
         }
 
@@ -522,7 +485,7 @@ namespace AlchemistsArsenal.UI
             else
             {
                 _pauseHandle.Dispose();
-                SetFast(_fast);
+                SetSpeed(_speed);
             }
             Recolor();
         }
@@ -584,8 +547,8 @@ namespace AlchemistsArsenal.UI
 
         private void Recolor()
         {
-            Pick(_speed1, !_fast && !_paused);
-            Pick(_speed2, _fast && !_paused);
+            for (int i = 0; i < _speedBtns.Length; i++)
+                Pick(_speedBtns[i], SettingsService.ExpeditionSpeeds[i] == _speed && !_paused);
             Pick(_pause, _paused);
             if (_pauseBars != null) _pauseBars.SetActive(!_paused);
             if (_playTri != null) _playTri.SetActive(_paused);
@@ -610,6 +573,10 @@ namespace AlchemistsArsenal.UI
                 Refresh(); // a new card has no Update before its first frame is drawn
             }
 
+            /// <summary>The workshop look writes its fighters on paper slips, so their words take ink colours.</summary>
+            private static bool Paper => Art.Look.Now == Art.Look.Kind.Workshop;
+            private static Color Ink(Color c) => Paper ? UITheme.OnPaper(c) : c;
+
             private void Update() => Refresh();
 
             private void Refresh()
@@ -625,14 +592,14 @@ namespace AlchemistsArsenal.UI
                 }
                 if (!_dead && !_body.IsAlive && _card != null)
                 {
-                    _card.color = new Color(0.2f, 0.15f, 0.18f);
+                    _card.color = Paper ? new Color(0.78f, 0.62f, 0.56f) : new Color(0.2f, 0.15f, 0.18f);
                     _dead = true;
                 }
                 // Out of flasks and off the road: greyed, and the card says so.
                 if (_body.IsWithdrawn)
                 {
-                    if (!_dead && _card != null) { _card.color = new Color(0.17f, 0.17f, 0.2f); _dead = true; }
-                    if (_flasks != null) { _flasks.text = "WITHDREW"; _flasks.color = UITheme.TextLow; }
+                    if (!_dead && _card != null) { _card.color = Paper ? new Color(0.72f, 0.70f, 0.66f) : new Color(0.17f, 0.17f, 0.2f); _dead = true; }
+                    if (_flasks != null) { _flasks.text = "WITHDREW"; _flasks.color = Ink(UITheme.TextLow); }
                     if (_cdText != null) _cdText.text = "--";
                     return;
                 }
@@ -646,7 +613,7 @@ namespace AlchemistsArsenal.UI
                     if (_flasks != null)
                     {
                         _flasks.text = left > 0 ? $"x{left} flasks" : "OUT OF FLASKS";
-                        _flasks.color = left > 3 ? UITheme.TextHi : left > 0 ? UITheme.Candle : UITheme.Danger;
+                        _flasks.color = Ink(left > 3 ? UITheme.TextHi : left > 0 ? UITheme.Candle : UITheme.Danger);
                     }
                     if (_flaskIcon != null)
                         _flaskIcon.color = left > 0 ? Color.white : UITheme.Alpha(Color.white, 0.3f);

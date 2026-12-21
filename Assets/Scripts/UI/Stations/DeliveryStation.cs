@@ -27,7 +27,7 @@ namespace AlchemistsArsenal.UI.Stations
         protected override void BuildContent(RectTransform root)
         {
             _caption = UIKit.Caption(root, "DeliveryCaption");
-            UIFactory.Place(_caption.Root.rectTransform, 0.18f, 0.035f, 0.82f, 0.095f);
+            UIFactory.Place(_caption.Root.rectTransform, 0.06f, 0.035f, 0.40f, 0.095f);   // under the side table: the fighters' feet stay in view
         }
 
         public override void NewDay()

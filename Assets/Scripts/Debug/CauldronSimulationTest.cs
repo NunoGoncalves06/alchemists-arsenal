@@ -24,6 +24,9 @@ namespace AlchemistsArsenal.DebugTools
             Scenario_BurningPenalises();
             Scenario_UntouchedStaysPoor();
             Scenario_SpoonOnlyPushes();
+            Scenario_ClockworkGearsMesh();
+            Scenario_PaddleStaysInBrew();
+            Scenario_TrueScaleFraming();
             Done = true;
             Debug.Log("<color=cyan><b>=== SIMULATION SUITE COMPLETE ===</b></color>");
         }
@@ -90,6 +93,86 @@ namespace AlchemistsArsenal.DebugTools
             bool fromStill = Crafting.PhysicsCauldronManager.SpoonPushes(-90f, 0f, 45f);
             Report(faster && against && !slower && !resting && fromStill,
                    "A faster or opposing spoon pushes; a slower or resting one lets the brew coast.");
+        }
+
+        private void Scenario_ClockworkGearsMesh()
+        {
+            Debug.Log("\n<b>[5: Clockwork]</b> The gear train meshes: neighbours turn opposite ways at equal rim speed, ending on the crank.");
+            bool ok = Crafting.CauldronView.GearDeg(4, 90f) == 90f;
+            for (int i = 0; i < 4; i++)
+            {
+                float a = Crafting.CauldronView.GearDeg(i, 90f), b = Crafting.CauldronView.GearDeg(i + 1, 90f);
+                ok &= a * b < 0f && Crafting.CauldronView.GearsMesh(i);
+            }
+            Report(ok, "Gears alternate direction and their centres sit a radius sum apart.");
+        }
+
+        private void Scenario_PaddleStaysInBrew()
+        {
+            Debug.Log("\n<b>[5b: Clockwork paddle]</b> Over a full turn, full and then half full, the blade end stays inside the walls and on the brew.");
+            float k = Crafting.CauldronView.PotScale, u = k / 128f;
+            Vector2 mouth = Vector2.zero;   // as CauldronView.BuildClockwork, from the mouth
+            float rx = Art.ShopArt.LiquidRX / Art.ShopArt.PPU * k, ry = Art.ShopArt.LiquidRY / Art.ShopArt.PPU * k;
+            float bladeHalf = 21f / 128f * k;
+            Vector2 eye = mouth + new Vector2(0f, 0.55f * k);
+            Vector2 hub = eye - Crafting.CauldronView.GuideEyeAt * u + Crafting.CauldronView.GearAt[Crafting.CauldronView.GearAt.Length - 1] * u;
+            Vector2 tip = Vector2.zero;
+            bool first = true;
+            float fullA = 0f;
+            foreach (float fill in new[] { 1f, 0.5f })
+            {
+                Vector2 c = Crafting.CauldronView.SurfaceCentre(mouth, fill);
+                float a = Crafting.CauldronView.TipRadius(rx, fill, bladeHalf), b = a * ry / rx;
+                if (fill == 1f) fullA = a;
+                float worst = 0f, minX = float.MaxValue, maxX = float.MinValue;
+                // the half-full pass starts from the full pot's tip: the brew dropping under the blade must not leave it outside
+                for (int deg = 0; deg <= 360; deg++)
+                {
+                    float rad = deg * Mathf.Deg2Rad;
+                    Vector2 pin = hub + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * Crafting.CauldronView.CrankPinPx * u;
+                    Vector2 target = Crafting.CauldronView.PaddleTip(pin, eye, rad, c, a, b);
+                    tip = first ? target : Crafting.CauldronView.StepPaddleTip(tip, target, c, a, b, 1f / 60f);
+                    first = false;
+                    foreach (Vector2 p in new[] { target, tip })
+                    {
+                        Vector2 d = p - c;
+                        worst = Mathf.Max(worst, (d.x / a) * (d.x / a) + (d.y / b) * (d.y / b));
+                    }
+                    minX = Mathf.Min(minX, tip.x);
+                    maxX = Mathf.Max(maxX, tip.x);
+                }
+                bool ok = a > 0f && worst <= 1.0001f && maxX - minX > 0.01f && (fill == 1f || (c.y < mouth.y && a < fullA));
+                Report(ok, $"Fill {fill:0.0}: worst (dx/a)^2+(dz/b)^2 = {worst:0.000} inside a {a:0.00} x {b:0.00} surface at y {c.y:0.00}; blade sweeps {maxX - minX:0.00} across.");
+            }
+        }
+
+        private void Scenario_TrueScaleFraming()
+        {
+            Debug.Log("\n<b>[6: True scale]</b> The pot is drawn 0.98 m across, and each zoomed bench view shows its whole frame inside the bench column.");
+            float potWu = 456f / 128f * Crafting.CauldronView.PotScale;
+            Report(Mathf.Abs(potWu - Art.RealSize.Wu(Art.RealSize.Pot)) < 0.02f, $"The pot is {potWu:0.00} units across (0.98 m at {Art.RealSize.WuPerMetre} a metre).");
+
+            Rect pour = Core.ShopWorld.BottlingPourFrame;
+            bool reach = true;
+            foreach (Vector2 p in Crafting.BottlingBench.PourWorkLocal) reach &= pour.Contains(p);
+            float pourZoom = Core.ShopWorld.ZoomFor(pour);
+            Report(reach && pourZoom >= 1.3f, $"The pour frame zooms {pourZoom:0.00}x and keeps the T-bar's ends and the flask in view.");
+
+            foreach (Rect frame in new[] { Core.ShopWorld.CauldronFrame, Core.ShopWorld.BottlingCloseFrame, pour })
+            {
+                float zoom = Core.ShopWorld.ZoomFor(frame), size = Art.Look.FullOrtho / zoom, aspect = Art.Look.Aspect;
+                Vector2 bench = new Vector2(16f, 0f);
+                Vector3 cam = Core.ShopWorld.FramedView(bench, frame, size);
+                Vector2 Screen01(Vector2 local)
+                {
+                    Vector2 d = bench + local - (Vector2)cam;
+                    return new Vector2(0.5f + d.x / (2f * size * aspect), 0.5f + d.y / (2f * size));
+                }
+                Rect area = Core.ShopWorld.FrameArea;
+                Vector2 lo = Screen01(frame.min), hi = Screen01(frame.max);
+                bool inside = lo.x >= area.xMin - 0.002f && lo.y >= area.yMin - 0.002f && hi.x <= area.xMax + 0.002f && hi.y <= area.yMax + 0.002f;
+                Report(zoom > 1.05f && inside, $"Frame {frame} zooms {zoom:0.00}x and lands at {lo}..{hi}, inside the column {area}.");
+            }
         }
 
         private static void Report(bool ok, string what)

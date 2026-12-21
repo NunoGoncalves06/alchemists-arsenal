@@ -18,7 +18,7 @@ namespace AlchemistsArsenal.Vfx
     {
         public static VfxWorld Active { get; private set; }
 
-        private ParticleSystem _sparks, _glow, _smoke;
+        private ParticleSystem _sparks, _drops, _glow, _smoke;
         private System.Random _rng = new System.Random(4242);
 
         /// <summary>Sorting order effects draw at: above bodies, below health bars.</summary>
@@ -37,7 +37,12 @@ namespace AlchemistsArsenal.Vfx
         {
             // Sparks stay square pixels. Glows and smoke are round: on the flat white
             // square every flask flash was an orange box the size of its blast.
-            _sparks = Build("Sparks", SpriteMaterials.ParticleBlend.Alpha, null, gravity: 1.1f, SortingOrder, shrink: true);
+            _sparks = Build("Sparks", SpriteMaterials.ParticleBlend.Alpha, ParticleArt.Drop, gravity: 1.1f, SortingOrder, shrink: true);
+            _drops = Build("Drops", SpriteMaterials.ParticleBlend.Alpha, ParticleArt.Drop, gravity: 1.1f, SortingOrder, shrink: true);
+            var drops = _drops.GetComponent<ParticleSystemRenderer>();
+            drops.renderMode = ParticleSystemRenderMode.Stretch;   // a drop in the air is drawn out along its way
+            drops.lengthScale = 1f;
+            drops.velocityScale = 0.02f;
             _glow = Build("Glow", SpriteMaterials.ParticleBlend.Additive, ParticleArt.GlowDot, gravity: 0f, SortingOrder + 1, shrink: false);
             _smoke = Build("Smoke", SpriteMaterials.ParticleBlend.Alpha, ParticleArt.Puff, gravity: -0.12f, SortingOrder - 1, shrink: false);
         }
@@ -144,6 +149,17 @@ namespace AlchemistsArsenal.Vfx
             for (int i = 0; i < count; i++)
                 Emit(glow ? _glow : _sparks, pos, Dir() * R(speed * 0.4f, speed), color, R(size * 0.7f, size * 1.3f),
                     R(life * 0.7f, life * 1.2f));
+        }
+
+        /// <summary>Liquid thrown up: drops that fan out around straight up, leaning to <paramref name="side"/> (-1 left .. 1 right), and fall back.</summary>
+        public void Splash(Vector2 pos, Color color, int count, float speed, float size, float life, float side = 0f)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = (90f - side * 30f + R(-42f, 42f)) * Mathf.Deg2Rad;
+                Emit(_drops, pos + new Vector2(R(-size, size), 0f), new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * R(speed * 0.45f, speed),
+                    Color.Lerp(color, Color.white, R(0f, 0.12f)), size * Mathf.Lerp(0.3f, 1.5f, R() * R() * R()), R(life * 0.75f, life * 1.2f));
+            }
         }
 
         /// <summary>Soft rising smoke / steam.</summary>

@@ -51,7 +51,7 @@ namespace AlchemistsArsenal.Data
             Speech = "hai wi tch gi me a fla she",
             Greetings = new[]
             {
-                "Morning! I'm the one carrying whatever you brew, so… make it good?",
+                "Morning! That's my mum's flask you're filling, so… make it good?",
                 "I'll take the road again today. Whatever's in the flask is what I've got out there.",
             },
         };

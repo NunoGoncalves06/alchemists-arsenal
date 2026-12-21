@@ -56,9 +56,9 @@ namespace AlchemistsArsenal.PhysicsKit
                 // collider with it, to a fifth of the radius it was given.
                 var art = new GameObject("Art");
                 art.transform.SetParent(go.transform, false);
-                art.transform.localScale = Vector3.one * drawSize;
+                art.transform.localScale = Vector3.one * (drawSize * 1.15f / Art.BossArt.Disc().bounds.size.x);   // a round drop
                 var sr = art.AddComponent<SpriteRenderer>();
-                sr.sprite = Core.PixelArt.White;
+                sr.sprite = Art.BossArt.Disc();
                 sr.sharedMaterial = SpriteMaterials.For(sr.sprite);
                 sr.sortingOrder = sortingOrder;
 
@@ -85,8 +85,8 @@ namespace AlchemistsArsenal.PhysicsKit
             return new Color(_color.r * k, _color.g * k, _color.b * k, 1f);
         }
 
-        /// <summary>Release one droplet at <paramref name="pos"/> moving at <paramref name="vel"/>. Call from FixedUpdate.</summary>
-        public bool Emit(Vector2 pos, Vector2 vel)
+        /// <summary>Release one droplet at <paramref name="pos"/> moving at <paramref name="vel"/>, <paramref name="shade"/> times its colour (dregs are dark). Call from FixedUpdate.</summary>
+        public bool Emit(Vector2 pos, Vector2 vel, float shade = 1f)
         {
             for (int tries = 0; tries < _drops.Count; tries++)
             {
@@ -97,7 +97,8 @@ namespace AlchemistsArsenal.PhysicsKit
                 rb.position = pos;
                 rb.transform.position = pos;
                 rb.linearVelocity = vel;
-                _art[i].color = Shade(i);
+                Color c = Shade(i);
+                _art[i].color = new Color(c.r * shade, c.g * shade, c.b * shade, 1f);
                 _next = (i + 1) % _drops.Count;
                 Emitted++;
                 return true;

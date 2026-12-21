@@ -17,7 +17,7 @@ namespace AlchemistsArsenal.UI
     {
         public const float Gutter = 18f;   // between cards
         public const float PadCard = 18f;  // inside a card
-        public const float Radius = 0f;    // pixel art: hard corners everywhere
+        public const float Radius = 0f;    // hard corners everywhere, like carved wood and iron fittings
 
         // ------------------------------------------------------------------ cards
 
@@ -47,7 +47,7 @@ namespace AlchemistsArsenal.UI
             Image outer = Surface(parent, out Transform fill, ground ?? UITheme.Surface, UITheme.Line, "Card");
 
             var stack = UIFactory.VStack(fill, spacing,
-                new RectOffset((int)PadCard, (int)PadCard, (int)(PadCard * 0.8f), (int)PadCard));
+                new RectOffset((int)(PadCard + LookSkins.Frame), (int)(PadCard + LookSkins.Frame), (int)(PadCard * 0.8f + LookSkins.Frame), (int)(PadCard + LookSkins.Frame * 0.6f)));
             UIFactory.Stretch((RectTransform)stack.transform);
 
             if (!string.IsNullOrEmpty(title))
@@ -87,12 +87,14 @@ namespace AlchemistsArsenal.UI
         {
             var row = UIFactory.HStack(parent, 8f);
             row.childAlignment = TextAnchor.MiddleLeft;
-            UIFactory.FixedHeight(row.gameObject, size + 10f);
+            bool twoLines = Look.On && key.Length > 30;
+            UIFactory.FixedHeight(row.gameObject, twoLines ? size * 2.8f + 10f : size + 10f);
 
             var k = UIFactory.Label(row.transform, key, size, keyColor ?? UITheme.TextMid, TextAlignmentOptions.Left);
             UIFactory.Flex(k.gameObject, 1f, 1f);
             var v = UIFactory.MonoLabel(row.transform, value, size, valueColor ?? UITheme.TextHi,
                 TextAlignmentOptions.Right);
+            if (Look.On) v.textWrappingMode = TextWrappingModes.NoWrap;   // "+2 g" stays on one line
             UIFactory.Flex(v.gameObject, 0.6f, 1f);
             return v;
         }
@@ -203,6 +205,8 @@ namespace AlchemistsArsenal.UI
             public Image Background, Dot, IconImage;
             public TextMeshProUGUI Label, Step;
             public string BaseLabel = "";
+            /// <summary>A look's own way of showing (active, locked, done); null draws the rail's boards.</summary>
+            public Action<bool, bool, bool> Paint;
 
             /// <summary>How many orders are waiting at this bench, shown after its name ("PREP (2)").</summary>
             public void SetCount(int waiting)
@@ -215,6 +219,7 @@ namespace AlchemistsArsenal.UI
             public void SetState(bool active, bool locked, bool done)
             {
                 if (Button != null) Button.interactable = !locked;
+                if (Paint != null) { Paint(active, locked, done); return; }
                 if (Background != null)
                 {
                     // the bench you stand at is a paper tag, the others are wood

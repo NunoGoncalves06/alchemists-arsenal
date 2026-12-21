@@ -27,6 +27,8 @@ namespace AlchemistsArsenal.Story
         public const string EndingWatched = "ending";
         public const string Epilogue = "epilogue";
         public const string VeilWarned = "veil_warned";
+        public const string RulesKnown = "rules_known";
+        public const string KnowsRookie = "knows_rookie", KnowsMira = "knows_herbalist", KnowsOtho = "knows_merchant";
 
         public static bool Has(RunState s, string flag) => s != null && s.storyFlags != null && s.storyFlags.Contains(flag);
 
@@ -38,6 +40,19 @@ namespace AlchemistsArsenal.Story
         }
 
         public static void Clear(RunState s, string flag) => s?.storyFlags?.Remove(flag);
+
+        /// <summary>
+        /// Nell writes about someone once they walk for her, and about the work once the
+        /// opening is over. Read from the run itself, so an older save catches up.
+        /// </summary>
+        public static void NoteWhoIsHere(RunState s)
+        {
+            if (s == null) return;
+            if (s.openingCinematicSeen) Set(s, RulesKnown);
+            if (s.day > 1) Set(s, KnowsRookie);
+            foreach (string id in StoryScript.PartyIds(s))
+                if (id != "rookie") Set(s, "knows_" + id);
+        }
 
         /// <summary>How many of the five roads have been cleared at least once.</summary>
         public static int RoadsCleared(RunState s)
@@ -114,7 +129,7 @@ namespace AlchemistsArsenal.Story
         /// <summary>
         /// What a customer says at the Counter once the story has moved on, or null
         /// for their ordinary greeting. Veil's patience thins as Nell gets closer;
-        /// Mira, who knew Ysolde, lets more slip.
+        /// Mira, who knew Ysolde, lets more slip; Otho says what he is really paying for.
         /// </summary>
         public static string CounterLine(CustomerDefinition c, RunState s)
         {
@@ -141,10 +156,24 @@ namespace AlchemistsArsenal.Story
                     if (roads >= 2) return "That kettle of yours. Ysolde never once let it boil dry. Not in forty years.";
                     if (roads >= 1) return "Your grandmother bought her thyme from me for forty years. You grind it the way she did.";
                     return null;
+                case "merchant":
+                    if (after) return "Lise eats like a wagon horse and argues like me. Anything you need hauled, witch, it rides free.";
+                    if (roads >= 3) return "Nineteen children in that ice, and one of them is mine. Name your price. I'll carry it up myself.";
+                    if (roads >= 1) return "My Lise went to that school four winters ago. Wrote every week. Then she didn't.";
+                    return null;
                 default:
                     return null;
             }
         }
+
+        /// <summary>Who they are to the story, in the few words a notice board has room for.</summary>
+        public static string WhoTheyAre(string portraitId) => portraitId switch
+        {
+            "herbalist" => "Your grandmother's oldest friend.",
+            "merchant" => "His daughter is up at the Coven's school.",
+            "rookie" => "Your own adventurer.",
+            _ => "",
+        };
 
         /// <summary>A line under the Day Intro's title that keeps the story in the room.</summary>
         public static string DayWhisper(RunState s)
@@ -153,7 +182,9 @@ namespace AlchemistsArsenal.Story
             if (s.endingSeen) return "Tam is at the counter, pretending not to watch you brew.";
             int roads = RoadsCleared(s);
             if (roads >= 4) return "The kettle has been warm all night, and nobody lit the fire.";
+            if (roads >= 3) return "Nineteen children in the ice, and Tam in the back room. The kettle hums when you walk past it.";
             if (roads >= 2) return "Tam is still asleep. The kettle hums when you walk past it.";
+            if (roads >= 1) return "Tam is still asleep in the back room. You split the logs yourself now.";
             return "Tam is still asleep in the back room.";
         }
 

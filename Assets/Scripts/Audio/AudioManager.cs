@@ -250,10 +250,21 @@ namespace AlchemistsArsenal.Audio
         public static void Play(Sfx cue)
         {
             if (Instance == null) return;
-            Instance._sfx.PlayOneShot(Instance.Clip(cue));
+            Instance.OneShot(cue);
         }
 
-        private void OnDetonated(DetonationInfo d) => _sfx.PlayOneShot(Clip(Sfx.Detonate));
+        /// <summary>The same cue twice in the same instant is only louder: at 4x a fight's blasts would pile up and clip.</summary>
+        private void OneShot(Sfx cue)
+        {
+            float now = Time.realtimeSinceStartup;
+            if (_playedAt.TryGetValue(cue, out float last) && now - last < 0.05f) return;
+            _playedAt[cue] = now;
+            _sfx.PlayOneShot(Clip(cue));
+        }
+
+        private readonly Dictionary<Sfx, float> _playedAt = new Dictionary<Sfx, float>();
+
+        private void OnDetonated(DetonationInfo d) => OneShot(Sfx.Detonate);
 
         private AudioClip Clip(Sfx cue)
         {
@@ -284,6 +295,15 @@ namespace AlchemistsArsenal.Audio
             if (Instance == null || string.IsNullOrEmpty(text)) return;
             if (Instance._speaking != null) Instance.StopCoroutine(Instance._speaking);
             Instance._speaking = Instance.StartCoroutine(Instance.SpeakRoutine(text, basePitch));
+        }
+
+        public static void StopSpeech()
+        {
+            if (Instance == null) return;
+            if (Instance._speaking != null) Instance.StopCoroutine(Instance._speaking);
+            Instance._speaking = null;
+            Instance._speech.Stop();
+            Instance._speech.pitch = 1f;
         }
 
         private IEnumerator SpeakRoutine(string text, float basePitch)

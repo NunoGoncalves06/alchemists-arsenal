@@ -346,6 +346,7 @@ namespace AlchemistsArsenal.Art
         private static Sprite Bake(string name, string[] rows)
         {
             if (Cache.TryGetValue(name, out Sprite s) && s != null) return s;
+            if (Look.On && Look.Sprite("rail_" + name) is Sprite own) return Cache[name] = own;
             int w = rows[0].Length * Up, h = rows.Length * Up;
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++)

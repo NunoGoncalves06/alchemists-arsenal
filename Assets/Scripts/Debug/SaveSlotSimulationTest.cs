@@ -1,5 +1,6 @@
 using System.IO;
 using UnityEngine;
+using AlchemistsArsenal.Data;
 using AlchemistsArsenal.Core;
 using AlchemistsArsenal.UI;
 
@@ -36,6 +37,7 @@ namespace AlchemistsArsenal.DebugTools
                 TestThreeSlots(save, dir);
                 TestChoice(save, dir);
                 TestMigration(save, dir);
+                TestRebuiltMachines(save, dir);
                 TestAtomicSave(save, dir);
                 TestDelete(save, dir);
                 TestSummary();
@@ -126,6 +128,32 @@ namespace AlchemistsArsenal.DebugTools
             Check(s != null && s.saveVersion == RunState.CurrentVersion && s.storyFlags != null,
                 "migration: the save comes up to the current version");
             Check(save.Load(0) && save.State.slot == 0, "migration: Continue on slot 1 resumes it");
+        }
+
+        /// <summary>
+        /// A v4 save that owned the brass mortar and the glass funnel comes back owning the
+        /// mechanical pestle and the self-turning screw that replaced them: each once, the
+        /// old ids gone, the other upgrades untouched.
+        /// </summary>
+        private void TestRebuiltMachines(SaveSystem save, string dir)
+        {
+            foreach (string f in Directory.GetFiles(dir)) File.Delete(f);
+            const string v4 = "{\"saveVersion\":4,\"slot\":0,\"day\":5,\"gold\":80," +
+                              "\"ownedUpgrades\":[\"mortar2\",\"funnel2\",\"rack2\"]," +
+                              "\"seenUpgrades\":[\"mortar2\",\"funnel2\",\"pestle2\"]," +
+                              "\"lastSavedUnixSeconds\":1700000000}";
+            File.WriteAllText(Path.Combine(dir, "slot_0.json"), v4);
+            RunState s = save.Peek(0);
+            bool owned = s != null && s.HasUpgrade(UpgradeCatalog.MechanicalPestle) && s.HasUpgrade(UpgradeCatalog.TurningScrew)
+                         && s.HasUpgrade("rack2") && s.ownedUpgrades.Count == 3;
+            Check(owned, "migration: the brass mortar and glass funnel come back as the mechanical pestle and self-turning screw");
+            bool clean = s != null && !s.ownedUpgrades.Contains("mortar2") && !s.ownedUpgrades.Contains("funnel2")
+                         && !s.seenUpgrades.Contains("mortar2") && !s.seenUpgrades.Contains("funnel2")
+                         && s.seenUpgrades.FindAll(id => id == UpgradeCatalog.MechanicalPestle).Count == 1;
+            Check(clean, "migration: no old machine id is left, and none is listed twice");
+            bool known = true;
+            if (s != null) foreach (string id in s.ownedUpgrades) known &= UpgradeCatalog.Find(id) != null;
+            Check(known, "migration: every owned upgrade is one the shop still sells");
         }
 
         /// <summary>The slot screen's DELETE: only that slot goes, its backup with it, and nothing brings it back.</summary>

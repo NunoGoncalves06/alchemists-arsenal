@@ -26,21 +26,38 @@ namespace AlchemistsArsenal.Crafting
     /// </summary>
     public class CauldronView : MonoBehaviour
     {
-        public const float PotScale = 1.45f;
+        /// <summary>True size: the pot art is 456 px (3.56 units) across its handles, a 0.98 m pot.</summary>
+        public static readonly float PotScale = RealSize.ScaleFor(456f / 128f, RealSize.Pot);
+
+        /// <summary>How far under the pot's origin the trivet's feet stand, at scale 1 (art rows 208 to 560).</summary>
+        public const float TrivetFeet = 352f / 128f;
+
+        /// <summary>
+        /// How far the pot sits below the trivet's frame so its belly rests in the ring, at scale 1. Measured on the
+        /// baked art (128 px a unit): the ring's inner edge is 108 px out from the middle at row 351; the iron belly is
+        /// that wide at row 341, the copper one (same legless shape, one row lower in its frame) at row 342.
+        /// </summary>
+        public static float PotDrop => (PhysicsCauldronManager.AutoStir ? 9f : 10f) / 128f;
+
+        /// <summary>The brew's surface centre from the pot's origin, in world units, with the pot sat down in its ring.</summary>
+        public static Vector2 MouthFromOrigin => (ShopArt.MouthOffset + Vector2.down * PotDrop) * PotScale;
+
+        /// <summary>A herb in the brew, across: a real leaf (the brew is not held in the hand, so not enlarged).</summary>
+        private static readonly float HerbWu = RealSize.Wu(RealSize.Leaf);
 
         /// <summary>Where the clockwork frame's crown hangs, from the pot's origin: over the mouth. The shop card is drawn from the same place.</summary>
-        public static Vector2 CrownOffset => ShopArt.MouthOffset * PotScale + new Vector2(0f, 1.9f);
+        public static Vector2 CrownOffset => (ShopArt.MouthOffset + new Vector2(0f, 1.31f)) * PotScale;
 
         private const int OrderBack = 10, OrderLiquid = 11, OrderSwirl = 12, OrderHerbs = 13,
-            OrderFire = 19, OrderFront = 20, OrderSpoon = 26, OrderGlow = 4;
+            OrderFire = 19, OrderFront = 20, OrderSpoon = 26;
 
         private PhysicsCauldronManager _pot;
         private Camera _cam;
-        private SpriteRenderer _liquid, _swirl, _fire, _glow, _spoon;
+        private SpriteRenderer _liquid, _swirl, _spoon;
+        private HearthFire _fire;
         private Transform _surface, _swirlT, _spoonT;
         private ElementType _liquidElement = (ElementType)(-1);
-        private float _swirlAngle, _fireClock, _steamClock, _bubbleClock, _smokeClock, _sprayClock, _spoonTilt;
-        private int _fireFrame;
+        private float _swirlAngle, _steamClock, _bubbleClock, _smokeClock, _sprayClock, _spoonTilt;
         private readonly Dictionary<LiquidBody2D.Floater, SpriteRenderer> _herbs = new Dictionary<LiquidBody2D.Floater, SpriteRenderer>();
         private readonly List<LiquidBody2D.Floater> _gone = new List<LiquidBody2D.Floater>();
 
@@ -54,15 +71,19 @@ namespace AlchemistsArsenal.Crafting
             _pot = pot;
             _cam = cam;
             Vector2 root = transform.position;
-            MouthCentre = root + ShopArt.MouthOffset * PotScale;
+            _drop = PotDrop;
+            MouthCentre = root + MouthFromOrigin;
             SurfaceRX = ShopArt.LiquidRX / ShopArt.PPU * PotScale;
             SurfaceRY = ShopArt.LiquidRY / ShopArt.PPU * PotScale;
 
             // The clockwork stirrer rebuilds the pot in copper, with its frame over it.
+            // The trivet stays on the root; the pot and its brew sit _drop lower, down in its ring.
             bool clockwork = PhysicsCauldronManager.AutoStir;
-            Sprite(ShopArt.PotBack(clockwork), OrderBack, "PotBack");
-            _liquid = Sprite(ShopArt.Liquid(ElementType.Nature), OrderLiquid, "Liquid");
-            Sprite(ShopArt.PotFront(clockwork), OrderFront, "PotFront");
+            Sprite(ShopArt.Trivet(true), OrderBack - 1, "TrivetBack");
+            Seat(Sprite(ShopArt.PotBack(clockwork), OrderBack, "PotBack"));
+            _liquid = Seat(Sprite(ShopArt.Liquid(ElementType.Nature), OrderLiquid, "Liquid"));
+            Seat(Sprite(ShopArt.PotFront(clockwork), OrderFront, "PotFront"));
+            Sprite(ShopArt.Trivet(false), OrderFront + 1, "TrivetFront");   // the ring crosses the belly
             if (clockwork) BuildClockwork();
 
             // The swirl lives in "surface space": a unit disc squashed onto the mouth's
@@ -79,33 +100,40 @@ namespace AlchemistsArsenal.Crafting
             _swirl.sortingOrder = OrderSwirl;
             _swirl.color = new Color(1f, 1f, 1f, 0f);
 
-            // Fire under the belly, behind the legs; a warm glow on the floor.
-            var fireGo = new GameObject("Fire");
-            fireGo.transform.SetParent(transform, false);
-            fireGo.transform.localPosition = new Vector3(0f, -1.52f, 0f);
-            _fire = fireGo.AddComponent<SpriteRenderer>();
-            _fire.sprite = ShopArt.Fire(0);
-            _fire.sharedMaterial = SpriteMaterials.For(_fire.sprite);
-            _fire.sortingOrder = OrderFire;
-
-            var glowGo = new GameObject("FireGlow");
-            glowGo.transform.SetParent(transform, false);
-            glowGo.transform.localPosition = new Vector3(0f, -1.55f, 0f);
-            _glow = PixelArt.AddDisc(glowGo, new Color(1f, 0.55f, 0.2f, 0.2f), OrderGlow);
+            // Fire on the floor under the trivet's ring; a warm glow on the floor.
+            _fire = HearthFire.Create(transform, new Vector2(0f, -TrivetFeet), 3.1f, 2.1f, OrderFire, OrderSpoon - 2);
+            _fire.Level = 1f;
+            _fire.Logs = 4;
 
             // The spoon you hold; a clockwork pot has none, the paddle does the stirring.
             if (!clockwork)
             {
                 _spoonT = new GameObject("SpoonArt").transform;
                 _spoonT.SetParent(transform.parent, false);
-                _spoon = PixelArt.AddSprite(_spoonT.gameObject, PixelSprites.Spoon(), OrderSpoon, 0.95f);
+                Sprite handle = ShopArt.PaddleHandle();
+                if (handle != null)
+                {
+                    // The long paddle: the handle over the rim, the blade (same frame) under the lip, in the brew.
+                    _spoon = _spoonT.gameObject.AddComponent<SpriteRenderer>();
+                    _spoon.sprite = handle;
+                    _spoon.sharedMaterial = SpriteMaterials.For(handle);
+                    _spoon.sortingOrder = OrderSpoon;
+                    _spoonT.localScale = Vector3.one * PotScale;
+                    var blade = new GameObject("Blade").transform;
+                    blade.SetParent(_spoonT, false);
+                    _blade = blade.gameObject.AddComponent<SpriteRenderer>();
+                    _blade.sprite = ShopArt.PaddleBlade();
+                    _blade.sharedMaterial = SpriteMaterials.For(_blade.sprite);
+                    _blade.sortingOrder = OrderFire - 1;
+                }
+                else _spoon = PixelArt.AddSprite(_spoonT.gameObject, PixelSprites.Spoon(), OrderSpoon, 0.95f);
                 _spoonT.position = RestSpoon();
             }
 
             // The wrong-way notice: red letters and nothing else, over the pot.
             var wrongGo = new GameObject("WrongWay");
             wrongGo.transform.SetParent(transform.parent, false);
-            wrongGo.transform.position = MouthCentre + new Vector2(0f, 2.3f);
+            wrongGo.transform.position = MouthCentre + new Vector2(0f, 1.7f);
             _wrongText = wrongGo.AddComponent<TextMeshPro>();
             _wrongText.font = UITheme.Display;
             _wrongText.fontStyle = FontStyles.Bold;
@@ -116,6 +144,7 @@ namespace AlchemistsArsenal.Crafting
             _wrongText.text = WrongWayWarning.Text;
             _wrongText.sortingOrder = 45;
             _wrongText.enabled = false;
+            _wrongPlate = WorldToast.Plate(_wrongText);
 
             pot.Landed += OnLanded;
             pot.OnSplash += OnSplash;
@@ -151,6 +180,7 @@ namespace AlchemistsArsenal.Crafting
         }
 
         private TextMeshPro _wrongText;
+        private SpriteRenderer _wrongPlate;
         private readonly WrongWayWarning _wrong = new WrongWayWarning();
 
         /// <summary>The "wrong way" notice is up over the pot right now.</summary>
@@ -163,7 +193,12 @@ namespace AlchemistsArsenal.Crafting
         {
             _wrong.Tick(_pot.StirringBackwards, dt);
             _wrongText.enabled = _wrong.Visible;
-            if (_wrong.Visible) _wrongText.color = new Color(1f, 0.13f, 0.1f, _wrong.Blink01);
+            if (_wrongPlate != null && _wrongPlate.enabled != _wrong.Visible)
+            {
+                _wrongPlate.enabled = _wrong.Visible;
+                if (_wrong.Visible) WorldToast.Fit(_wrongPlate, _wrongText);   // a hidden text has no size
+            }
+            if (_wrong.Visible) _wrongText.color = Art.Look.On ? UITheme.Alpha(UITheme.Danger, _wrong.Blink01) : new Color(1f, 0.13f, 0.1f, _wrong.Blink01);
         }
 
         private void OnDestroy()
@@ -174,6 +209,7 @@ namespace AlchemistsArsenal.Crafting
 
         private SpriteRenderer Sprite(Sprite s, int order, string name)
         {
+            if (s == null) return null;   // a look without this piece
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
             var sr = go.AddComponent<SpriteRenderer>();
@@ -183,55 +219,182 @@ namespace AlchemistsArsenal.Crafting
             return sr;
         }
 
-        private Transform _paddle, _gear;
-        private float _paddleAngle;
-        private Vector2 _crown;
+        private float _drop;
 
-        /// <summary>A brass frame over the pot, a gear at its crown, and a paddle hanging from it into the brew.</summary>
-        private void BuildClockwork()
+        private SpriteRenderer Seat(SpriteRenderer sr)
         {
-            _crown = (Vector2)transform.position + CrownOffset;
-            var frame = new GameObject("ClockworkFrame");
-            frame.transform.SetParent(transform.parent, false);
-            frame.transform.position = _crown;
-            PixelArt.AddSprite(frame, ShopArt.Gantry(), OrderFront + 1).transform.localScale = Vector3.one * PotScale;
-
-            var gear = new GameObject("Gear");
-            gear.transform.SetParent(transform.parent, false);
-            gear.transform.position = _crown + new Vector2(0f, 0.55f);
-            PixelArt.AddSprite(gear, ShopArt.Gear(), OrderFront + 2).transform.localScale = Vector3.one * PotScale;
-            _gear = gear.transform;
-
-            var paddle = new GameObject("Paddle");
-            paddle.transform.SetParent(transform.parent, false);
-            paddle.transform.position = _crown;
-            // Between the brew and the pot's front rim: the blade dips in behind the lip.
-            PixelArt.AddSprite(paddle, ShopArt.Paddle(), OrderHerbs + 5).transform.localScale = Vector3.one * PotScale * 0.95f;
-            _paddle = paddle.transform;
+            if (sr != null) sr.transform.localPosition = new Vector3(0f, -_drop, 0f);
+            return sr;
         }
 
-        /// <summary>The paddle sweeps round with the brew and the gear turns with it.</summary>
+        private Transform _paddle, _crank;
+        private Transform[] _gears;
+        private SpriteRenderer _blade, _paddleArt;
+        private float _crankDeg, _bladeHalf;
+        private Vector2 _eye, _hub, _tip;
+        private bool _tipSet;
+
+        // Clockwork art sizes, in pixels of the 128 px/unit files (the pot's own scale applies on top).
+        public static readonly Vector2[] GearAt = { new Vector2(-9, -16), new Vector2(81, 12), new Vector2(159, 11), new Vector2(237, 12), new Vector2(323, 11) };
+        public static readonly float[] GearScale = { 1.05f, 0.77f, 0.77f, 0.77f, 0.91f };
+        public static readonly Vector2 GuideEyeAt = new Vector2(350, -140);
+        public const float CrankPinPx = 39f;
+
+        /// <summary>
+        /// Turn of clockwork gear <paramref name="i"/> when the last gear (the crank's) is at <paramref name="crankDeg"/>:
+        /// meshed neighbours turn opposite ways and their rims move at the same speed.
+        /// </summary>
+        public static float GearDeg(int i, float crankDeg)
+        {
+            float deg = crankDeg;
+            for (int k = GearScale.Length - 1; k > i; k--) deg *= -GearScale[k] / GearScale[k - 1];
+            return deg;
+        }
+
+        /// <summary>Gears' centres sit one radius sum apart (the teeth mesh): true when gear <paramref name="i"/> meets <paramref name="i"/>+1.</summary>
+        public static bool GearsMesh(int i) =>
+            Mathf.Abs((GearAt[i + 1] - GearAt[i]).magnitude - 51f * (GearScale[i] + GearScale[i + 1])) < 2f;
+
+        /// <summary>A plate and arm on the fireplace jamb, a row of gears with a crank, and a rod down into the brew.</summary>
+        private void BuildClockwork()
+        {
+            float u = PotScale / 128f;   // world units per art pixel
+            _eye = MouthCentre + new Vector2(0f, 0.55f * PotScale);   // the guide eye: the rod passes through it, so its blade stays in the brew
+            Vector2 plate = _eye - GuideEyeAt * u;
+            Transform At(string name, Sprite s, Vector2 pos, float scale, int order)
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(transform.parent, false);
+                go.transform.position = pos;
+                go.transform.localScale = Vector3.one * scale;
+                var sr = go.AddComponent<SpriteRenderer>();
+                sr.sprite = s;
+                sr.sharedMaterial = SpriteMaterials.For(s);
+                sr.sortingOrder = order;
+                return go.transform;
+            }
+
+            At("ClockBracket", ShopArt.ClockBracket(), plate, PotScale, OrderFront + 2);
+            _gears = new Transform[GearAt.Length];
+            for (int i = 0; i < GearAt.Length; i++)
+                _gears[i] = At("Gear" + i, ShopArt.Gear(), plate + GearAt[i] * u, GearScale[i] * PotScale, OrderFront + 3);
+            _hub = plate + GearAt[GearAt.Length - 1] * u;
+            _crank = At("Crank", ShopArt.ClockCrank(), _hub, PotScale, OrderFront + 4);
+            // Behind the pot's front rim: the blade dips into the brew. Drawn 9-sliced so the knob and the
+            // blade keep their size and only the shaft stretches from the crank pin down to the brew.
+            Sprite p = ShopArt.Paddle();
+            float hpx = p.rect.height;
+            // Only the thin neck reaches the brew: the spoon's round bowl (the art's last rows) is cut off, it is under the surface.
+            float cut = hpx * PaddleBowlRows;
+            Rect r = new Rect(p.rect.x, p.rect.y + cut, p.rect.width, hpx - cut);
+            Sprite sliced = UnityEngine.Sprite.Create(p.texture, r, new Vector2(0.5f, 1f), p.pixelsPerUnit, 0,
+                SpriteMeshType.FullRect, new Vector4(0f, hpx * PaddleBladeRows - cut, 0f, hpx * PaddleKnobRows));
+            _knob = hpx * PaddlePinRow / p.pixelsPerUnit;
+            _paddle = At("Paddle", sliced, _hub, PotScale, OrderFire - 1);
+            _paddleArt = _paddle.GetComponent<SpriteRenderer>();
+            _paddleArt.drawMode = SpriteDrawMode.Sliced;
+            _bladeHalf = sliced.bounds.size.x * PaddleBladeHalf * PotScale;
+            _tipSet = false;
+        }
+
+        // The clock_paddle art (56 x 288 px): knob rows 0-15 with the pin at row 8, shaft to row 201, collar and blade 202-287, blade 42 px wide.
+        private const float PaddleKnobRows = 16f / 288f, PaddlePinRow = 8f / 288f, PaddleBladeRows = 86f / 288f, PaddleBladeHalf = 21f / 56f,
+            PaddleBowlRows = 58f / 288f;   // rows 230-287: the round bowl of the spoon
+        private float _knob;
+
+        /// <summary>The brew's depth from the mouth to the bottom of the bowl, at scale 1 (mouth row 119 to about row 350 of the 128 px art).</summary>
+        public const float BowlDepth = 230f / 128f;
+
+        /// <summary>The surface's centre for a brew filled to <paramref name="fill01"/> of the bowl's depth: it sinks from the mouth.</summary>
+        public static Vector2 SurfaceCentre(Vector2 mouth, float fill01) =>
+            mouth + Vector2.down * (BowlDepth * PotScale * (1f - Mathf.Clamp01(fill01)));
+
+        /// <summary>
+        /// The half-width the paddle's blade end may reach across a brew filled to <paramref name="fill01"/>: the bowl is a
+        /// half-ellipsoid, so a lower surface is narrower (rx * sqrt(1 - h^2), h the depth below the mouth as a fraction),
+        /// less the blade's half-width so the blade never goes through the wall. The fore-and-aft radius is this * ry / rx.
+        /// </summary>
+        public static float TipRadius(float rx, float fill01, float bladeHalf)
+        {
+            float h = 1f - Mathf.Clamp01(fill01);
+            return Mathf.Max(0f, rx * Mathf.Sqrt(1f - h * h) - bladeHalf);
+        }
+
+        /// <summary>Keep <paramref name="p"/> inside the ellipse (c, a, b), (dx/a)^2 + (dz/b)^2 &lt;= 1: outside it is pulled straight toward the middle onto the edge.</summary>
+        public static Vector2 ClampToEllipse(Vector2 p, Vector2 c, float a, float b)
+        {
+            if (a <= 0f || b <= 0f) return c;
+            Vector2 d = p - c;
+            float n = (d.x / a) * (d.x / a) + (d.y / b) * (d.y / b);
+            return n <= 1f ? p : c + d / Mathf.Sqrt(n);
+        }
+
+        /// <summary>
+        /// Where the paddle's blade end goes on the brew: on the rod's line from the crank pin through the guide eye,
+        /// carried fore and aft by the crank's rise and fall (so the blade stirs round), held inside the surface (c, a, b).
+        /// </summary>
+        public static Vector2 PaddleTip(Vector2 pin, Vector2 eye, float crankRad, Vector2 c, float a, float b)
+        {
+            float y = c.y + Mathf.Sin(crankRad) * b * 0.3f;
+            float s = (pin.y - y) / Mathf.Max(0.01f, pin.y - eye.y);   // the pin is always above the eye
+            return ClampToEllipse(new Vector2(Mathf.LerpUnclamped(pin.x, eye.x, s), y), c, a, b);
+        }
+
+        /// <summary>One frame of the blade end: a soft lag toward <see cref="PaddleTip"/>, clamped again so a moving brew never leaves it outside.</summary>
+        public static Vector2 StepPaddleTip(Vector2 tip, Vector2 target, Vector2 c, float a, float b, float dt) =>
+            ClampToEllipse(Vector2.Lerp(tip, target, 1f - Mathf.Exp(-10f * dt)), c, a, b);
+
+        /// <summary>
+        /// The gears turn with the brew's spin; the crank pin carries the paddle's top round, and its blade end rides the
+        /// brew's surface (on the rod's line through the guide eye, inside the walls), the shaft stretched to reach it.
+        /// </summary>
         private void MoveClockwork(float dt)
         {
             if (_paddle == null) return;
-            _paddleAngle += _pot.SpinDegPerSec * 0.55f * dt * Mathf.Deg2Rad;
-            Vector2 blade = MouthCentre + new Vector2(Mathf.Cos(_paddleAngle) * SurfaceRX * 0.55f,
-                                                      Mathf.Sin(_paddleAngle) * SurfaceRY * 0.55f + _bob);
-            Vector2 d = blade - _crown;
+            _crankDeg += _pot.SpinDegPerSec * 0.55f * dt;
+            for (int i = 0; i < _gears.Length; i++) _gears[i].rotation = Quaternion.Euler(0f, 0f, GearDeg(i, _crankDeg));
+            _crank.rotation = Quaternion.Euler(0f, 0f, _crankDeg);
+            float a = _crankDeg * Mathf.Deg2Rad;
+            Vector2 pin = _hub + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (CrankPinPx * PotScale / 128f);
+
+            // shortcut: the brew is always drawn brimming (fill 1); feed the pot's level here if it ever gets one.
+            const float fill = 1f;
+            Vector2 c = SurfaceCentre(MouthCentre + new Vector2(0f, _bob), fill);
+            float ta = TipRadius(SurfaceRX, fill, _bladeHalf), tb = ta * SurfaceRY / SurfaceRX;
+            Vector2 target = PaddleTip(pin, _eye, a, c, ta, tb);
+            _tip = _tipSet ? StepPaddleTip(_tip, target, c, ta, tb, dt) : target;
+            _tipSet = true;
+
+            // The sprite hangs from its top (pivot 0.5, 1): the knob's pin row sits on the pin, its bottom edge on the tip.
+            // The rod is held by the guide eye: it always points from the pin through the eye (the wall clamp and lag only set its reach).
+            Vector2 through = _eye - pin;
+            float len = Mathf.Max(0.01f, (_tip - pin).magnitude);
+            Vector2 d = through.sqrMagnitude > 1e-6f ? through.normalized * len : _tip - pin;
+            Sprite art = _paddleArt.sprite;
+            float knob = _knob;   // pivot to pin, in the sprite's own units
             _paddle.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg);
-            _gear.rotation = Quaternion.Euler(0f, 0f, -_paddleAngle * Mathf.Rad2Deg * 2f);
+            _paddle.position = pin - d / len * (knob * PotScale);
+            _paddleArt.size = new Vector2(art.bounds.size.x, knob + len / PotScale);
+            if (_pot.ClockworkTurning && VfxWorld.Active != null && Time.time >= _nextPushRipple)
+            {
+                _nextPushRipple = Time.time + 0.18f;   // a ripple off the blade
+                VfxWorld.Active.Flash(_tip, new Color(1f, 1f, 1f, 0.3f), 0.35f, 0.2f);
+            }
         }
 
-        private Vector3 RestSpoon() => (Vector3)(MouthCentre + new Vector2(SurfaceRX * 0.95f, 0.7f));
+        private Vector3 RestSpoon() => (Vector3)(MouthCentre + new Vector2(SurfaceRX * 0.7f, SurfaceRY * 0.2f));
 
         // ----------------------------------------------------------------- events
+
+        /// <summary>A herb in the brew: the dried leaf of its plant (the old pixel herb in a look without it).</summary>
+        private static Sprite HerbArt(ElementType e) => MaltArt.Leaf(e, true) ?? PixelSprites.Herb(e);
 
         private void OnFalling(FallingIngredient f)
         {
             if (f == null || f.transform.parent != transform.parent) return;
             var art = new GameObject("Art");
             art.transform.SetParent(f.transform, false);
-            PixelArt.AddSprite(art, PixelSprites.Herb(f.Element), OrderSpoon - 1, 0.5f);
+            PixelArt.AddSprite(art, HerbArt(f.Element), OrderSpoon - 1, HerbWu);
         }
 
         private void OnLanded(ElementType e, Vector2 at)
@@ -239,7 +402,7 @@ namespace AlchemistsArsenal.Crafting
             var vfx = VfxWorld.Active;
             if (vfx == null) return;
             Color c = PixelArt.Element(BrewElement());
-            vfx.Burst(at + Vector2.up * 0.05f, Color.Lerp(c, Color.white, 0.4f), 10, 2.2f, 0.09f, 0.45f);
+            vfx.Splash(at + Vector2.up * 0.05f, BrewLit(), 12, 2.4f, 0.11f, 0.5f);
             vfx.Flash(at, new Color(c.r, c.g, c.b, 0.6f), 0.7f, 0.18f);
         }
 
@@ -252,11 +415,9 @@ namespace AlchemistsArsenal.Crafting
                 for (int s = -1; s <= 1; s += 2)
                 {
                     Vector2 lip = MouthCentre + new Vector2(SurfaceRX * 0.92f * s, 0.05f);
-                    vfx.Burst(lip, Color.Lerp(c, Color.white, 0.45f), 18, 4.2f, 0.17f, 0.8f);
-                    // and a wave of it running down the outside of the pot
-                    for (int i = 0; i < 4; i++)
-                        vfx.Mote(lip + new Vector2(0.1f * s, -0.1f * i), new Vector2(0.5f * s, -1.4f - 0.4f * i),
-                            Color.Lerp(c, Color.white, 0.2f), 0.16f, 0.9f, glow: false);
+                    vfx.Splash(lip, BrewLit(), 44, 5.4f, 0.2f, 0.95f, s);
+                    // and a little of it dribbling over the edge, down the outside of the pot
+                    vfx.Splash(lip + new Vector2(0.12f * s, -0.05f), BrewLit(), 12, 1.2f, 0.16f, 0.8f, 2f * s);
                     vfx.Flash(lip, new Color(c.r, c.g, c.b, 0.55f), 0.7f, 0.22f);
                 }
             CameraRig.Shake(0.12f);
@@ -278,12 +439,12 @@ namespace AlchemistsArsenal.Crafting
             rb.angularVelocity = dir.x * 600f;
             var art = new GameObject("Art");
             art.transform.SetParent(go.transform, false);
-            PixelArt.AddSprite(art, sr.sprite, OrderSpoon - 1, 0.5f);
+            PixelArt.AddSprite(art, sr.sprite, OrderSpoon - 1, HerbWu);
             Destroy(go, 1.6f);
 
             var vfx = VfxWorld.Active;
             if (vfx != null)
-                vfx.Burst(from, Color.Lerp(PixelArt.Element(BrewElement()), Color.white, 0.3f), 16, 3.2f, 0.1f, 0.6f);
+                vfx.Splash(from, BrewLit(), 20, 3.6f, 0.13f, 0.7f, Mathf.Sign(dir.x));
             CameraRig.Shake(0.12f);
 
             Destroy(sr.gameObject);
@@ -292,9 +453,21 @@ namespace AlchemistsArsenal.Crafting
 
         // ------------------------------------------------------------------ frame
 
+        /// <summary>The brew where the light is on it, as the surface is painted: what is thrown out of the pot is this colour.</summary>
+        private Color BrewLit() => BrewElement() switch
+        {
+            ElementType.Fire => new Color32(238, 130, 54, 255),
+            ElementType.Water => new Color32(81, 155, 222, 255),
+            ElementType.Poison => new Color32(187, 199, 65, 255),
+            ElementType.Arcane => new Color32(198, 99, 195, 255),
+            _ => new Color32(111, 185, 74, 255),
+        };
+
         private ElementType BrewElement() => _pot != null ? _pot.BrewElement : ElementType.Nature;
 
         private BenchGauge _stirGauge;
+        /// <summary>The stir gauge stands on the hearth just right of the pot.</summary>
+        private Vector2 StirGaugeAt => MouthCentre + new Vector2(SurfaceRX + 0.75f, -1.0f);
         private SpriteRenderer _turnArrow;
 
         /// <summary>
@@ -305,7 +478,7 @@ namespace AlchemistsArsenal.Crafting
         private void DrawStirGauge()
         {
             if (_stirGauge == null)
-                _stirGauge = BenchGauge.Create(transform, MouthCentre + new Vector2(3.15f, -1.5f), 2.4f, true, 40, name: "StirGauge");
+                _stirGauge = BenchGauge.Create(transform.parent, StirGaugeAt, 2.4f, true, 40, name: "StirGauge");   // unscaled: the same size as every bench's gauge
             bool show = _pot.Working != null && _pot.MixtureReady && !_pot.IsBrewComplete;
             _stirGauge.SetVisible(show);
             if (_turnArrow != null) _turnArrow.enabled = show;
@@ -332,8 +505,8 @@ namespace AlchemistsArsenal.Crafting
             if (_turnArrow == null)
             {
                 var go = new GameObject("TurnArrow");
-                go.transform.SetParent(transform, false);
-                go.transform.position = MouthCentre + new Vector2(3.9f, -0.75f);   // beside the gauge's top, clear of its chalk
+                go.transform.SetParent(transform.parent, false);
+                go.transform.position = StirGaugeAt + new Vector2(0.75f, 0.5f);   // beside the gauge's top, clear of its chalk
                 _turnArrow = PixelArt.AddSprite(go, ShopArt.TurnArrow(), 41, 0.6f);
             }
             _turnArrow.flipX = _pot.RequiredClockwise;
@@ -365,7 +538,7 @@ namespace AlchemistsArsenal.Crafting
             // A surface stirred past the band heaves up and down; over the top of that
             // it throws itself over the rim (see OnSpilled).
             _bob = Mathf.Sin(Time.time * 13f) * 0.05f * slosh;
-            _liquid.transform.localPosition = new Vector3(0f, _bob / PotScale, 0f);
+            _liquid.transform.localPosition = new Vector3(0f, _bob / PotScale - _drop, 0f);
             _surface.position = MouthCentre + new Vector2(0f, _bob);
 
             // The swirl turns with the liquid (which lags the spoon).
@@ -376,20 +549,9 @@ namespace AlchemistsArsenal.Crafting
                 0.06f + 0.34f * power);
 
             // The fire is just the fire now: the pot sits over it all morning.
-            _fireClock += dt * 9f;
-            int frame = (int)_fireClock % 3;
-            if (frame != _fireFrame)
-            {
-                _fireFrame = frame;
-                _fire.sprite = ShopArt.Fire(frame);
-            }
             UpdateFire(dt);
-            float flicker = 0.88f + 0.08f * Mathf.Sin(Time.time * 3.3f);
-            _fire.enabled = _fireLevel > 0.02f;
-            _fire.color = new Color(1f, 1f, 1f, _fireLevel);
-            _fire.transform.localScale = new Vector3(0.95f, flicker * Mathf.Lerp(0.35f, 1f, _fireLevel), 1f);
-            _glow.transform.localScale = new Vector3(3.2f, 0.72f, 1f);
-            _glow.color = new Color(1f, 0.55f, 0.2f, (0.22f + 0.03f * Mathf.Sin(Time.time * 2.1f)) * _fireLevel);
+            _fire.Level = _pot.OnEmbers ? _fireLevel * 0.45f : _fireLevel;
+            _fire.Logs = _pot.OnEmbers ? 0 : 4;
 
             SyncHerbs();
             LooksBrewing = brewing || _pot.ClockworkTurning;
@@ -414,8 +576,8 @@ namespace AlchemistsArsenal.Crafting
                     if (f.Body == null) continue;
                     var go = new GameObject("Herb");
                     go.transform.SetParent(transform.parent, false);
-                    sr = PixelArt.AddSprite(go, PixelSprites.Herb(f.Tag is ElementType te ? te : ElementType.Nature),
-                        OrderHerbs, 0.5f);
+                    sr = PixelArt.AddSprite(go, HerbArt(f.Tag is ElementType te ? te : ElementType.Nature),
+                        OrderHerbs, HerbWu);
                     _herbs[f] = sr;
                 }
 
@@ -433,7 +595,7 @@ namespace AlchemistsArsenal.Crafting
                 sr.transform.position = _pot.ToWorld(s) + Vector2.up * _bob;   // ride the heaving surface
                 sr.transform.rotation = Quaternion.Euler(0f, 0f, f.Spin);
                 float k = 1f - 0.65f * f.Dissolve01;
-                sr.transform.localScale = Vector3.one * (0.5f / sr.sprite.bounds.size.x) * k;
+                sr.transform.localScale = Vector3.one * (HerbWu / sr.sprite.bounds.size.x) * k;
                 sr.color = new Color(1f, 1f, 1f, Mathf.Lerp(1f, 0.35f, f.Dissolve01));
                 // Further back on the surface draws behind nearer herbs.
                 sr.sortingOrder = OrderHerbs + Mathf.Clamp(Mathf.RoundToInt((1f - s.y / R) * 2f), 0, 4);
@@ -492,7 +654,7 @@ namespace AlchemistsArsenal.Crafting
                 _sprayClock -= 1f;
                 float side = vfx.Random01() < 0.5f ? -1f : 1f;
                 Vector2 p = MouthCentre + new Vector2(side * SurfaceRX * 0.9f, _bob);
-                vfx.Mote(p, new Vector2(side * 1.1f, 1.3f), Color.Lerp(c, Color.white, 0.35f), 0.09f, 0.5f, glow: false);
+                vfx.Splash(p, BrewLit(), 1, 2.4f, 0.11f, 0.5f, side);
             }
         }
 
@@ -501,19 +663,29 @@ namespace AlchemistsArsenal.Crafting
         private void MoveSpoon(float dt)
         {
             if (_spoonT == null) return;
+            if (_spoon != null)
+            {
+                Bounds b = _spoon.bounds;
+                if (_blade != null) b.Encapsulate(_blade.bounds);
+                b.Expand(new Vector3(0.25f, 0.1f, 0f));   // a forgiving grip round a thin handle
+                _pot.SpoonBounds = b;
+            }
             bool over = _pot.MouseOverCauldron;
             Vector3 target = over
-                ? (Vector3)_pot.ToWorld(Vector2.ClampMagnitude(_pot.ToSurface(Pointer.World(_cam)), (_pot.Liquid != null ? _pot.Liquid.Radius : 1f) * 0.95f)) + new Vector3(0f, 0.35f, 0f)
+                ? (Vector3)_pot.ToWorld(Vector2.ClampMagnitude(_pot.ToSurface(Pointer.World(_cam)), (_pot.Liquid != null ? _pot.Liquid.Radius : 1f) * 0.95f)) + new Vector3(0f, _blade != null ? 0f : 0.35f, 0f)
                 : RestSpoon();
             _spoonT.position = Vector3.Lerp(_spoonT.position, target, 1f - Mathf.Exp(-18f * dt));
             float wanted = over ? -_pot.Spin01 * 28f - (_pot.SpoonPushing ? Mathf.Sign(_pot.Spin01) * 14f : 0f) : -18f;
             _spoonTilt = Mathf.Lerp(_spoonTilt, wanted, 1f - Mathf.Exp(-10f * dt));
             _spoonT.rotation = Quaternion.Euler(0f, 0f, _spoonTilt);
             _spoon.color = new Color(1f, 1f, 1f, over ? 1f : 0.85f);
-            if (_pot.SpoonPushing && VfxWorld.Active != null && Time.time >= _nextPushRipple)
+            if (_blade != null) _blade.color = _spoon.color;
+            // a ripple follows the blade while it shoves the brew round, and a stronger one when it pushes
+            bool stirring = over && Mathf.Abs(_pot.Spin01) > 0.2f;
+            if ((_pot.SpoonPushing || stirring) && VfxWorld.Active != null && Time.time >= _nextPushRipple)
             {
                 _nextPushRipple = Time.time + 0.18f;   // a ripple off the spoon while it shoves the brew round
-                VfxWorld.Active.Flash(_spoonT.position + new Vector3(0f, -0.35f, 0f), new Color(1f, 1f, 1f, 0.35f), 0.35f, 0.2f);
+                VfxWorld.Active.Flash(_spoonT.position + new Vector3(0f, _blade != null ? 0f : -0.35f, 0f), new Color(1f, 1f, 1f, _pot.SpoonPushing ? 0.35f : 0.2f), 0.35f, 0.2f);
             }
         }
     }

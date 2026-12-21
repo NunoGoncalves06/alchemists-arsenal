@@ -67,11 +67,10 @@ namespace AlchemistsArsenal.PhysicsKit
             float bestSqr = float.MaxValue;
             for (int i = 0; i < n; i++)
             {
-                var rb = _hits[i].attachedRigidbody;
-                if (rb == null) continue;
-                var g = rb.GetComponent<Grabbable2D>();
+                var g = _hits[i].GetComponentInParent<Grabbable2D>();
                 if (g == null || !g.CanGrab) continue;
-                float sq = (rb.position - p).sqrMagnitude;
+                // Rank by the shape under the pointer, not the body's origin (a stem end).
+                float sq = ((Vector2)_hits[i].ClosestPoint(p) - p).sqrMagnitude;
                 if (sq < bestSqr) { bestSqr = sq; best = g; }
             }
             return best;

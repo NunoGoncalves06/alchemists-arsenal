@@ -78,15 +78,6 @@ namespace AlchemistsArsenal.Art
         private static bool RimOuter(int x, int y) => PixelCanvas.InEllipse(x, y, 30f, RimCY, RimRX, RimRY);
         private static bool Body(int x, int y) => y >= RimCY && PixelCanvas.InEllipse(x, y, BodyCX, BodyCY, BodyRX, BodyRY);
 
-        private static bool Leg(int x, int y)
-        {
-            if (y < 44 || y > 51) return false;
-            int taper = (y - 44) / 3;          // stubby, slightly tapered feet
-            foreach (int cx in new[] { 13, 30, 47 })
-                if (x >= cx - 3 + taper && x <= cx + 2 - taper) return true;
-            return false;
-        }
-
         private static bool HandleRing(int x, int y, out bool top)
         {
             top = false;
@@ -109,9 +100,7 @@ namespace AlchemistsArsenal.Art
             Color32[] Iron = copper ? Copper : ShopArt.Iron;   // the same pot, beaten from copper
             var c = new PixelCanvas(PotW, PotH);
 
-            // legs first, so the belly's outline sits over their tops
-            c.Fill(Leg, (x, y) => PixelCanvas.Shade(Iron, 0.25f + 0.15f * ((x % 17) / 17f), x, y));
-
+            // no legs: the belly rests in the trivet's ring
             // the belly: an iron sphere lit from the upper left, sooty underneath,
             // with two riveted bands that sag toward the viewer
             c.Fill((x, y) => Body(x, y) && !Mouth(x, y), (x, y) =>
@@ -162,7 +151,7 @@ namespace AlchemistsArsenal.Art
         /// <summary>Upper rim and inside back wall: draws BEHIND the liquid and herbs.</summary>
         public static Sprite PotBack(bool copper = false) => Split(copper ? "pot_back_copper" : "pot_back", back: true, copper);
 
-        /// <summary>Lower rim, belly, legs, handles: draws IN FRONT of the herbs.</summary>
+        /// <summary>Lower rim, belly, handles: draws IN FRONT of the herbs.</summary>
         public static Sprite PotFront(bool copper = false) => Split(copper ? "pot_front_copper" : "pot_front", back: false, copper);
 
         private static Sprite Split(string key, bool back, bool copper)
@@ -340,6 +329,18 @@ namespace AlchemistsArsenal.Art
         /// <summary>The far half of the rim and the hollow: draws behind whatever is in the bowl.</summary>
         public static Sprite MortarBack(bool brass = false) => MortarPart(brass ? "mortar_back_brass" : "mortar_back", back: true, brass);
 
+        /// <summary>An old wooden tub for the prep bench, split at its opening like the mortar: the far side and the inside behind the leaves, the near staves over them. Nothing uses it now; the prep bench works on the stone mortar.</summary>
+        public static Sprite Tub(bool back) =>
+            MaltArt.Filed(back ? "tub_back" : "tub_front", new Vector2(0.5f, 0f)) ?? (back ? MortarBack() : MortarFront());
+
+        /// <summary>A wooden bowl on the counter, one per kind of leaf: its inside and far rim (behind the leaves), or its near wall (over them). Null without the files.</summary>
+        public static Sprite Bowl(bool back) =>
+            MaltArt.Filed(back ? "bowl_back" : "bowl_front", new Vector2(0.5f, 0.264f));
+
+        /// <summary>A bowl with its dried leaves baked in, whole (back and front): stage 2 full, 1 half. Null without the files.</summary>
+        public static Sprite PrepBowl(ElementType e, int stage) =>
+            MaltArt.Filed($"prep_bowl_{e}_{(stage >= 2 ? 4 : 2)}", new Vector2(0.5f, 0.181f));
+
         /// <summary>The near lip and the whole belly: draws over whatever is in the bowl.</summary>
         public static Sprite MortarFront(bool brass = false) => MortarPart(brass ? "mortar_front_brass" : "mortar_front", back: false, brass);
 
@@ -348,7 +349,13 @@ namespace AlchemistsArsenal.Art
         /// local units. What is in the bowl shows above this line; the near lip hides
         /// it below.
         /// </summary>
-        public const float MortarLipLocalY = (MortarH - (MortarRimY + 0.4f)) / PPU;
+        public static float MortarLipLocalY => Look.On ? 0.69f : (MortarH - (MortarRimY + 0.4f)) / PPU;
+
+        /// <summary>The leaves once they have been struck, lying in the bowl.</summary>
+        public static Sprite Mash(ElementType e) => MaltArt.Filed("mash_" + e, new Vector2(0.5f, 0.5f));
+
+        /// <summary>The crock the pestle stands in: what is behind the pestle, or the front of it.</summary>
+        public static Sprite PestleCrock(bool back) => MaltArt.Filed(back ? "pestle_crock_back" : "pestle_crock_front", new Vector2(0.5f, 0.06f));
 
         private static Sprite MortarPart(string key, bool back, bool brass)
         {
@@ -527,22 +534,8 @@ namespace AlchemistsArsenal.Art
             return c.Bake(key, PPU, new Vector2(0.5f, 0f));
         }
 
-        /// <summary>The ladle, pivoting at the end of its handle (right).</summary>
-        public static Sprite Ladle()
-        {
-            const string key = "ladle";
-            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 34, h = 12;
-            var c = new PixelCanvas(w, h);
-            c.Fill((x, y) => y >= 3 && PixelCanvas.InEllipse(x, y, 7f, 3f, 6.6f, 7.4f), (x, y) =>
-                PixelCanvas.Shade(Iron, PixelCanvas.SphereLight(x, y, 7f, 2f, 6.6f, 7.4f, 0.2f), x, y));
-            c.Fill((x, y) => y >= 2 && y <= 4 && x >= 12 && x <= 32, (x, y) => y == 2 ? Wood[4] : y == 3 ? Wood[3] : Wood[1]);
-            c.Fill((x, y) => y >= 2 && y <= 3 && x >= 1 && x <= 13, (x, y) => Iron[3]);   // the bowl's lip
-            c.Outline(K);
-            // Pivot at the middle of the bowl's rim: the ladle tips about its bowl,
-            // so the pouring lip stays over the flask's neck however far it tilts.
-            return c.Bake(key, PPU, new Vector2(7f / w, 1f - 3f / h));
-        }
+        /// <summary>The cork of a fighter's flask (see <see cref="Data.FlaskStyles.Owner"/>).</summary>
+        public static Sprite Cork(string owner) => MaltArt.Filed("cork_" + owner, new Vector2(0.5f, 0.5f)) ?? Cork();
 
         public static Sprite Cork()
         {
@@ -559,7 +552,7 @@ namespace AlchemistsArsenal.Art
         // ------------------------------------------------------------ upgrades
 
         /// <summary>
-        /// The clockwork stirrer's frame: a brass arch that stands over the pot, with a
+        /// The clockwork stirrer's frame: a brass arch bolted to the fireplace, with a
         /// gear housing at its crown. Pivot at the crown (where the paddle hangs).
         /// </summary>
         public static Sprite Gantry()
@@ -612,29 +605,31 @@ namespace AlchemistsArsenal.Art
             return c.Bake(key, PPU, new Vector2(0.5f, 1f - 1f / h));
         }
 
-        /// <summary>
-        /// A drying rack over the Prep bench: a wooden bar on two brackets with pegs, from
-        /// which the bench hangs its herbs to dry properly. Pivot at the middle of the bar.
-        /// </summary>
-        public static Sprite DryingRack()
-        {
-            const string key = "drying_rack";
-            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 72, h = 12;
-            var c = new PixelCanvas(w, h);
-            c.Fill((x, y) => y >= 3 && y <= 5 && x >= 1 && x <= w - 2, (x, y) => PixelCanvas.Shade(Wood, y == 3 ? 0.95f : 0.45f, x, y));
-            c.Fill((x, y) => ((x >= 4 && x <= 6) || (x >= w - 7 && x <= w - 5)) && y <= 2, (x, y) => PixelCanvas.Shade(Iron, 0.6f, x, y));
-            for (int i = 0; i < 5; i++)
-            {
-                int px = 10 + i * 13;
-                c.Fill((x, y) => x == px && y >= 6 && y <= 9, (x, y) => PixelCanvas.Shade(Brass, 0.7f, x, y));
-            }
-            c.Outline(K);
-            return c.Bake(key, PPU, new Vector2(0.5f, 1f - 4f / h));
-        }
+        // The pot's pieces that are files only (null in a look without them). All share the pot's frame and pivot, except the paddle's.
+
+        /// <summary>The iron ring the pot's base rests in over the fire: its far half (behind the pot) or near half (over the belly).</summary>
+        public static Sprite Trivet(bool back) => MaltArt.Filed(back ? "trivet_back" : "trivet_front", new Vector2(0.5f, 0.675f));
+
+        /// <summary>The long stirring paddle above the brew, pivot where it crosses the surface.</summary>
+        public static Sprite PaddleHandle() => MaltArt.Filed("paddle_handle", new Vector2(0.5f, 0.311f));
+
+        /// <summary>The paddle's last stretch, the blade, same frame as the handle: it goes into the potion.</summary>
+        /// <summary>The vat's skimming sieve on its iron shaft, same frame as <see cref="Paddle"/> (knob, shaft, hoop and mesh at the foot).</summary>
+        public static Sprite SieveArm() => MaltArt.Filed("sieve_arm", new Vector2(0.5f, 0.5f));
+
+        public static Sprite PaddleBlade() => MaltArt.Filed("paddle_blade", new Vector2(0.5f, 0.311f));
+
+        /// <summary>The clockwork's wall plate and arm over the pot, pivot at the plate's centre.</summary>
+        public static Sprite ClockBracket() => MaltArt.Filed("clock_bracket", new Vector2(0.149f, 0.630f));
+
+        /// <summary>The crank arm on the last gear's hub, pivot at the hub.</summary>
+        public static Sprite ClockCrank() => MaltArt.Filed("clock_crank", new Vector2(0.15f, 0.5f));
+
+        /// <summary>The drying rack's pole, in its two brackets, with a hook for each bunch (see <c>HerbRack</c>). Pivot at the middle of the pole.</summary>
+        public static Sprite DryingRack() => MaltArt.Filed("drying_rack", new Vector2(0.5f, 0.5f));
 
         /// <summary>
-        /// The auto crusher's ram: an iron rod down to a heavy flat-faced brass weight.
+        /// The mechanical pestle's ram: an iron rod down to the stone pestle's own head.
         /// Same size as the pestle, so it rides the same body. Pivot at its middle.
         /// </summary>
         public static Sprite CrusherRam()
@@ -653,7 +648,7 @@ namespace AlchemistsArsenal.Art
         }
 
         /// <summary>
-        /// The arm that holds the auto crusher's ram to its frame: a clamp ring round the
+        /// The arm that holds the mechanical pestle's ram to its frame: a clamp ring round the
         /// ram's shaft, a brass bar, and a sleeve that rides up and down the right-hand post.
         /// It moves with the ram. Pivot at the ram's centre line (the bar runs right of it).
         /// </summary>
@@ -678,7 +673,7 @@ namespace AlchemistsArsenal.Art
         }
 
         /// <summary>
-        /// The auto crusher's frame: two brass posts standing on the bench either side of
+        /// The mechanical pestle's frame: two brass posts standing on the bench either side of
         /// the mortar, a crossbar and a copper pulley housing the ram hangs from.
         /// Pivot at the middle of its foot.
         /// </summary>
@@ -699,66 +694,72 @@ namespace AlchemistsArsenal.Art
         }
 
         /// <summary>
-        /// The auto doser: a copper tank with a gauge window and a brass tap, its spout
-        /// pointing down. Pivot at the spout's tip, so it is set right over the flask's mouth.
+        /// The wall screw press, back to front: its wall shelf, the frame, the T-bar screw, the
+        /// platen, the basket's far staves, the pulp, the near staves, the "pan" pair (now
+        /// empty behind, the short spout in front), the dregs chute and the dregs pan. All share one frame, pivot at the spout's tip.
+        /// The self-turning screw is the same press (<paramref name="brass"/> changes nothing drawn).
         /// </summary>
-        public static Sprite Doser()
+        public static Sprite[] Press(bool brass)
         {
-            const string key = "auto_doser";
-            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 20, h = 28;
-            var c = new PixelCanvas(w, h);
-            c.Fill((x, y) => y >= 1 && y <= 17 && x >= 2 && x <= w - 3, (x, y) =>
-                PixelCanvas.Shade(Copper, y <= 2 ? 1f : 0.85f - (x - 2) * 0.03f, x, y));
-            c.Fill((x, y) => x >= 7 && x <= 12 && y >= 5 && y <= 13, (x, y) => PixelCanvas.Hex(0x2a1f2eu, 230));   // the level window: empty, the brew shows in it (DoserLevel)
-            c.Fill((x, y) => y >= 18 && y <= 21 && x >= 6 && x <= 13, (x, y) => PixelCanvas.Shade(Brass, y == 18 ? 1f : 0.6f, x, y));
-            c.Fill((x, y) => y >= 19 && y <= 20 && x >= 14 && x <= 17, (x, y) => PixelCanvas.Shade(Brass, 0.8f, x, y));   // the tap's handle
-            c.Fill((x, y) => y >= 22 && x >= 9 && x <= 10, (x, y) => PixelCanvas.Shade(Brass, 0.5f, x, y));             // the spout
-            c.Outline(K);
-            return c.Bake(key, PPU, new Vector2(0.5f, 0f));
+            var parts = new Sprite[PressLayers.Length];
+            for (int i = 0; i < parts.Length; i++) parts[i] = i == PressScrewLayer ? PressScrew(0) : MaltArt.Filed("press2_" + PressLayers[i], PressPivot);
+            return parts;
         }
+
+        /// <summary>The press's layer keys (after <c>press2_</c>), back to front.</summary>
+        public static readonly string[] PressLayers =
+            { "shelf", "frame", "basket_back", "screw", "platen", "pulp", "basket_front", "pan_back", "pan_front", "chute", "dregs" };
+        public const int PressScrewLayer = 3, PressPlatenLayer = 4, PressPulpLayer = 5;   // screw and platen in front of the barrel's back staves: they press in its middle
+
+        /// <summary>The press's screw turned to one of eight frames (its T-bar comes round every half turn).</summary>
+        public static Sprite PressScrew(int frame) => MaltArt.Filed("press2_screw_" + ((frame % 8) + 8) % 8, PressPivot);
+
+        /// <summary>Texture pixels a world unit at scale 1 (the press is drawn at 345.6 px a metre).</summary>
+        public const float PressPpu = 128f;
+        private static readonly Vector2 PressPivot = new Vector2(659f / 740f, 1f - 604f / 860f);   // the spout's tip in the 740x860 frame
 
         /// <summary>
-        /// The brew in the doser's window, white so it can take the potion's colour. Six
-        /// by nine pixels, pivot at the bottom middle: scaled down in height it drains
-        /// toward the bottom of the window.
-        /// </summary>
-        public static Sprite DoserLevel()
-        {
-            const string key = "auto_doser_level";
-            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 6, h = 9;
-            var c = new PixelCanvas(w, h);
-            c.Fill((x, y) => true, (x, y) => PixelCanvas.Hex(x == 0 ? 0xdcdcdcu : 0xffffffu, 235));
-            return c.Bake(key, PPU, new Vector2(0.5f, 0f));
-        }
-
-        /// <summary>A glass funnel with a brass collar, sized to sit in the flask's neck; pivot at its spout.</summary>
-        public static Sprite Funnel()
-        {
-            const string key = "glass_funnel";
-            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
-            const int w = 20, h = 14;
-            var c = new PixelCanvas(w, h);
-            c.Fill((x, y) => y <= 8 && Mathf.Abs(x + 0.5f - w * 0.5f) <= 9.5f - y * 0.7f, (x, y) =>
-            {
-                bool edge = Mathf.Abs(x + 0.5f - w * 0.5f) > 8.5f - y * 0.7f || y == 0;
-                return edge ? PixelCanvas.Hex(0xc8e8f8, 220) : PixelCanvas.Hex(0x9fd4f0, 60);
-            });
-            c.Fill((x, y) => y > 8 && Mathf.Abs(x + 0.5f - w * 0.5f) <= 2.5f, (x, y) =>
-                y == 9 ? PixelCanvas.Shade(Brass, 0.8f, x, y) : PixelCanvas.Hex(0xc8e8f8, 200));
-            c.Fill((x, y) => x == 4 && y >= 1 && y <= 4, (x, y) => PixelCanvas.Hex(0xffffff, 160));
-            c.Outline(K);
-            return c.Bake(key, PPU, new Vector2(0.5f, 0f));
-        }
-
-        // ------------------------------------------------------------ bottling kit
-
-        /// <summary>
-        /// A paper label tag for the flask: a parchment card with a punched hole and a
-        /// band in the element's colour. Pivot at the hole (it hangs from a peg).
+        /// A paper label tag for the flask: the drawn tag with a paper grain worked into it and
+        /// its bottom corner curled up off the card. Pivot at the hole (it hangs from a peg).
         /// </summary>
         public static Sprite LabelTag(Combat.ElementType element)
+        {
+            string key = "label_paper_" + element;
+            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
+            Sprite plain = PlainTag(element);
+            Texture2D tex = NewArt.Texture("label_tag_" + element);   // a fresh, readable copy of the drawn tag
+            if (plain == null || tex == null) return plain;
+            PaperGrain(tex);
+            return PixelCanvas.Keep(key, NewArt.Make(tex, plain.pixelsPerUnit * tex.width / plain.rect.width,
+                new Vector2(plain.pivot.x / plain.rect.width, plain.pivot.y / plain.rect.height)));
+        }
+
+        /// <summary>Paper fibres across the tag, and its bottom right corner turned up with a crease.</summary>
+        private static void PaperGrain(Texture2D tex)
+        {
+            int w = tex.width, h = tex.height;
+            Color32[] px = tex.GetPixels32();
+            float curl = w * 0.17f;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x;
+                Color32 c = px[i];
+                if (c.a == 0) continue;
+                float u = (w - 1 - x) + y;   // 0 at the bottom right corner (rows run bottom up)
+                if (u < curl * 0.35f) { px[i] = new Color32(0, 0, 0, 0); continue; }   // the tip lifted off the card
+                float fibre = Mathf.Repeat(Mathf.Sin(x * 12.9898f + (y / 2) * 78.233f) * 43758.55f, 1f);
+                float k = 0.95f + fibre * 0.07f;
+                if (u < curl) k = 1.12f - (curl - u) / curl * 0.18f;   // the back of the paper, lit as it turns up
+                else if (u < curl + 1.5f) k = 0.7f;                     // the crease
+                px[i] = new Color32((byte)Mathf.Min(255f, c.r * k), (byte)Mathf.Min(255f, c.g * k), (byte)Mathf.Min(255f, c.b * k), c.a);
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, false);
+        }
+
+        /// <summary>The tag as drawn: a parchment card with a punched hole and the element's mark.</summary>
+        private static Sprite PlainTag(Combat.ElementType element)
         {
             string key = "label_tag_" + element;
             if (PixelCanvas.TryGet(key, out Sprite s)) return s;
@@ -807,6 +808,35 @@ namespace AlchemistsArsenal.Art
         }
 
         // ------------------------------------------------------------- the room
+
+        /// <summary>The bench under the work: a whole table standing on the floor ("bench_wood", "bench_stone", "bench_small"). The pivot is where things stand on it.</summary>
+        public static Sprite Bench(string key)
+        {
+            if (!Look.On) return Plank();
+            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
+            return PixelCanvas.Keep(key, NewArt.Make(NewArt.Texture(key), 120f, new Vector2(0.5f, 1f - 0.42f / 3.2f)));
+        }
+
+        /// <summary>A soft shadow on whatever a thing stands on: without it, it floats.</summary>
+        public static Sprite Shadow()
+        {
+            if (PixelCanvas.TryGet("shop_shadow", out Sprite s)) return s;
+            Texture2D tex = NewArt.Texture("boss_shadow");
+            return tex == null ? null : PixelCanvas.Keep("shop_shadow", NewArt.Make(tex, tex.width, new Vector2(0.5f, 0.5f)));
+        }
+
+        /// <summary>Puts a <see cref="Shadow"/> of <paramref name="width"/> world units under something.</summary>
+        public static SpriteRenderer AddShadow(Transform parent, Vector2 at, float width, int order, float flat = 0.5f)
+        {
+            Sprite s = Look.On ? Shadow() : null;
+            if (s == null) return null;
+            var go = new GameObject("Shadow");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = at;
+            SpriteRenderer sr = Core.PixelArt.AddSprite(go, s, order);
+            go.transform.localScale = new Vector3(width, width * flat, 1f);
+            return sr;
+        }
 
         /// <summary>A long workbench top, grained, lit along its front edge.</summary>
         public static Sprite Plank()

@@ -137,7 +137,7 @@ namespace AlchemistsArsenal.Art
                 case "herbalist": return Bake("buyer_herbalist", BUYER_HERBALIST);
                 case "merchant": return Bake("buyer_merchant", BUYER_MERCHANT);
                 case "envoy": return Bake("buyer_envoy", BUYER_ENVOY);
-                default: return Rookie();
+                default: return Bake("buyer_rookie", ROOKIE);
             }
         }
 
@@ -155,6 +155,17 @@ namespace AlchemistsArsenal.Art
                 case "envoy": return Bake("fighter_envoy", FIGHTER_ENVOY);
                 default: return Rookie();
             }
+        }
+
+        /// <summary>A fighter as tall as the shop is built for, the pivot between the feet.</summary>
+        public static Sprite Standing(string id)
+        {
+            id = (id ?? "").ToLowerInvariant();
+            if (id != "herbalist" && id != "merchant" && id != "envoy") id = "rookie";
+            string key = "stand_" + id;
+            if (PixelCanvas.TryGet(key, out Sprite s)) return s;
+            Texture2D tex = NewArt.Texture(key);
+            return tex == null ? Fighter(id) : PixelCanvas.Keep(key, NewArt.Make(tex, 120f, new Vector2(0.5f, 0.058f)));
         }
 
         /// <summary>
@@ -209,6 +220,14 @@ namespace AlchemistsArsenal.Art
         public static Sprite Herb(ElementType e) => BakeTinted("herb_" + e, HERB, ElementSwap(e));
 
         public static Sprite Flask(ElementType e) => BakeTinted("flask_" + e, FLASK, ElementSwap(e));
+
+        /// <summary>A fighter's own flask (everyone carries a different one), its band and wax in the element's colour.</summary>
+        public static Sprite Flask(ElementType e, string fighterId)
+        {
+            string id = (fighterId ?? "").ToLowerInvariant();
+            if (id != "herbalist" && id != "merchant" && id != "envoy") id = "rookie";
+            return BakeTinted($"flask_{id}_{e}", FLASK, ElementSwap(e));
+        }
 
         public static Sprite ElementIcon(ElementType e) => e switch
         {

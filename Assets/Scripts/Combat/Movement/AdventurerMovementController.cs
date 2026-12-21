@@ -79,6 +79,9 @@ namespace AlchemistsArsenal.Combat
         /// </summary>
         public void Configure(Data.HeroArchetype archetype, int partyIndex = 0)
         {
+            Archetype = archetype;
+            HasArchetype = true;
+            moveSpeed = BaseMoveSpeed * Mathf.Clamp(archetype.MoveSpeedScale, 0.3f, 2f);
             allySpacing = archetype.AllySpacing;
             orbitFlipSeconds = Mathf.Max(0.5f, archetype.OrbitFlipSeconds);
             // Neighbours in the line-up circle opposite ways.
@@ -91,14 +94,78 @@ namespace AlchemistsArsenal.Combat
             retreatHealthFraction = Mathf.Clamp01(archetype.RetreatHealthFraction);
         }
 
+        private const float BaseMoveSpeed = 4.2f;
+        private const float GuardOffset = 3.2f;   // how far in front of the ally the guard stands, past their own spacing
+        private const float GuardAllyBelow = 0.75f, GuardSelfFloor = 0.5f;   // guard an ally under 75% health, while above half its own
+
+        /// <summary>The kind of fighter this is, once <see cref="Configure"/> has run.</summary>
+        public Data.HeroArchetype Archetype { get; private set; }
+        public bool HasArchetype { get; private set; }
+
+        /// <summary>Down on one knee, aiming (a marksman's wind-up): the body holds still.</summary>
+        public bool Kneeling => _ai != null && _ai.Aiming;
+
+        /// <summary>Springing back from a blow (a skirmisher).</summary>
+        public bool Hopping => Time.time < _hopUntil;
+
+        /// <summary>How strongly monsters are pulled to this fighter (see MonsterWalker): only while it stands guard.</summary>
+        public float Draw => Guarding ? Mathf.Max(1f, Archetype.Draw) : 1f;
+
+        /// <summary>Standing between a hurt ally and their threat (a bulwark).</summary>
+        public bool Guarding { get; private set; }
+
         private Rigidbody2D _rb;
         private CombatantBody _body;
+        private UtilityAI_CombatController _ai;
+        private float _hopUntil = -1f, _repositionUntil = -1f;
 
         private void Awake()
         {
             _rb = GetComponent<Rigidbody2D>();
             _body = GetComponent<CombatantBody>();
             ResolveRangesFromLoadout();
+        }
+
+        private void OnEnable()
+        {
+            if (_body != null) _body.OnDamaged += OnHit;
+            // The AI is added after the legs, so look for it here rather than in Awake.
+            if (_ai == null) _ai = GetComponent<UtilityAI_CombatController>();
+            if (_ai != null) _ai.OnBombThrowRequested += OnThrew;
+        }
+
+        private void OnDisable()
+        {
+            if (_body != null) _body.OnDamaged -= OnHit;
+            if (_ai != null) _ai.OnBombThrowRequested -= OnThrew;
+        }
+
+        private void Start()
+        {
+            // Added after OnEnable ran (bootstrap order): pick it up now.
+            if (_ai != null) return;
+            _ai = GetComponent<UtilityAI_CombatController>();
+            if (_ai != null) _ai.OnBombThrowRequested += OnThrew;
+        }
+
+        private void OnHit(DamageInfo info)
+        {
+            if (!HasArchetype || Archetype.HitHopSeconds <= 0f || info.Amount <= 0 || _rb == null) return;
+            if (Hopping) return;
+            _hopUntil = Time.time + Archetype.HitHopSeconds;
+            // A spring backwards, away from whatever struck: the steering then keeps the gap open.
+            Vector2 away = _rb.position - info.SourcePoint;
+            if (away.sqrMagnitude < 0.0001f) away = Vector2.left;
+            _rb.AddForce(away.normalized * (moveSpeed * 0.8f * _rb.mass), ForceMode2D.Impulse);
+        }
+
+        private void OnThrew(BombThrowRequest r)
+        {
+            if (!HasArchetype || Archetype.RepositionSeconds <= 0f) return;
+            // Never throw twice from the same spot: slide round to a new one.
+            _repositionUntil = Time.time + Archetype.RepositionSeconds;
+            _orbitSign = -_orbitSign;
+            _nextOrbitFlip = Time.time + orbitFlipSeconds;
         }
 
         private void FixedUpdate()
@@ -108,6 +175,7 @@ namespace AlchemistsArsenal.Combat
 
             ICombatant target = Nearest(MonsterRegistry.ActiveMonsters, _rb.position);
 
+            Guarding = GuardPoint(out _);
             MoveState next = DecideState(target);
             if (next != State)
             {
@@ -133,6 +201,9 @@ namespace AlchemistsArsenal.Combat
             // means back off to the firing shell (Reposition), not sprint off-camera
             // forever (playtest: "disappears into thin air").
             if (hp <= retreatHealthFraction) return MoveState.Retreat;
+            if (Kneeling) return MoveState.Throw;
+            if (Hopping || Time.time < _repositionUntil) return MoveState.Reposition;
+            if (GuardPoint(out Vector2 guard)) return Vector2.Distance(_rb.position, guard) <= 1.2f ? MoveState.Throw : MoveState.Reposition;
 
             // Inside the bomb's own minimum safe range the decision engine will not
             // throw at all. Calling that Throw meant braking to a stop and standing
@@ -160,7 +231,7 @@ namespace AlchemistsArsenal.Combat
                 case MoveState.Retreat: radial = -moveSpeed; break;
                 case MoveState.Throw:   radial = 0f; break;
                 default:
-                    radial = d < minSafeRange ? -moveSpeed
+                    radial = d < minSafeRange || Hopping ? -moveSpeed
                         : Mathf.Clamp(d - idealRange, -moveSpeed, moveSpeed);
                     break;
             }
@@ -175,8 +246,16 @@ namespace AlchemistsArsenal.Combat
             // that gap is the whole job at that moment.
             bool crowded = d < minSafeRange * 1.15f;
             float orbit = State == MoveState.Throw || crowded ? orbitWeight * 0.35f : orbitWeight;
+            if (Time.time < _repositionUntil && !crowded) orbit = 1.2f;
 
             Vector2 desired = dir * radial + tangent * (moveSpeed * orbit) + AllyPush();
+
+            // Kneeling to aim: hold still (a marked ground below still moves them).
+            if (Kneeling) desired = Vector2.zero;
+            // A guard walks to the spot between the most hurt ally and their threat,
+            // and holds it there instead of circling.
+            else if (State != MoveState.Retreat && !Hopping && GuardPoint(out Vector2 guard))
+                desired = Vector2.ClampMagnitude((guard - _rb.position) * 2f, moveSpeed) + AllyPush();
 
             // A boss has marked the ground under us: get off the mark first, fight
             // second. Blended in by how deep inside we stand, so the edge of a ring
@@ -202,6 +281,38 @@ namespace AlchemistsArsenal.Combat
             }
 
             return Vector2.ClampMagnitude(desired, moveSpeed);
+        }
+
+        /// <summary>
+        /// Where a guard stands: in front of the most hurt living ally, on the line to
+        /// the monster nearest that ally. False when this fighter does not guard, or
+        /// has nobody to guard.
+        /// </summary>
+        private bool GuardPoint(out Vector2 point)
+        {
+            point = default;
+            if (!HasArchetype || !Archetype.GuardsWeakest) return false;
+            // A guard that is itself badly hurt stops shielding others (it fell every fight otherwise).
+            if (_body != null && _body.MaxHP > 0 && _body.CurrentHP < _body.MaxHP * GuardSelfFloor) return false;
+            ICombatant weakest = null;
+            float lowest = float.MaxValue;
+            IReadOnlyList<ICombatant> allies = AdventurerRegistry.ActiveAdventurers;
+            for (int i = 0; i < allies.Count; i++)
+            {
+                ICombatant a = allies[i];
+                if (a == null || ReferenceEquals(a, _body) || !a.IsAlive || a.Team != Team.Adventurer) continue;
+                float f = a is CombatantBody b && b.MaxHP > 0 ? (float)b.CurrentHP / b.MaxHP : 1f;
+                if (f < lowest) { lowest = f; weakest = a; }
+            }
+            // Nobody needs shielding yet: fight from range like anyone else.
+            if (weakest == null || lowest > GuardAllyBelow) return false;
+            ICombatant threat = Nearest(MonsterRegistry.ActiveMonsters, weakest.Position);
+            if (threat == null) return false;
+            Vector2 to = threat.Position - weakest.Position;
+            float gap = to.magnitude;
+            if (gap < 0.01f) return false;
+            point = weakest.Position + to / gap * Mathf.Min(GuardOffset, gap * 0.5f);
+            return true;
         }
 
         /// <summary>Steer out of an ally's space, harder the closer they are.</summary>

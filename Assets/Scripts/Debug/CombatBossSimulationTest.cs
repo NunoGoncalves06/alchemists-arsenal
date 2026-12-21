@@ -20,7 +20,9 @@ namespace AlchemistsArsenal.DebugTools
         {
             Debug.Log("<color=cyan><b>=== COMBAT AND BOSS SIMULATION ===</b></color>");
             TestMotions();
+            TestGuardianAttackArt();
             TestDefeatTips();
+            TestRoadTips();
             TestDefeatMusic();
             Done = true;
             Debug.Log($"<color=cyan><b>=== DONE — {_pass} pass, {_fail} fail ===</b></color>");
@@ -40,6 +42,29 @@ namespace AlchemistsArsenal.DebugTools
             Check(BossVisual.MotionOf(BossAttackShape.Shockwave, 5.0f) == BossVisual.Motion.Slam, "motion: Sundering Ring slams the ground");
             Check(BossVisual.MotionOf(BossAttackShape.Shockwave, 3.0f) == BossVisual.Motion.Spin, "motion: Briar Pulse is a spin");
             Check(BossVisual.MotionOf(BossAttackShape.Shockwave, 3.4f) == BossVisual.Motion.Spin, "motion: Ward Pulse is a spin");
+        }
+
+        private void TestGuardianAttackArt()
+        {
+            var defs = new[] { DefaultExpeditionData.Woodwose(0), DefaultExpeditionData.Woodwose(1), DefaultExpeditionData.Woodwose(2), DefaultExpeditionData.Matriarch() };
+            for (int i = 0; i < defs.Length; i++)
+                Check(BossVisual.GuardianOf(defs[i]) == Art.BossArt.Guardians[i], $"attack art: {defs[i].DisplayName} uses the {Art.BossArt.Guardians[i]} set");
+            foreach (var d in defs) Destroy(d);
+
+            foreach (string g in Art.BossArt.Guardians)
+            {
+                var keys = new (string what, Sprite s)[]
+                {
+                    ("strike", Art.BossArt.StrikeArt(g)), ("burst", Art.BossArt.ImpactArt(g)), ("missile", Art.BossArt.Missile(g)),
+                    ("warning", Art.BossArt.Mark(Art.BossArt.WarnMark(g))), ("shockwave", Art.BossArt.Mark(Art.BossArt.ShockMark(g))),
+                };
+                foreach (var (what, sp) in keys) Check(sp != null, $"attack art: {g} has its own {what}");
+                Check(Art.BossArt.Mark(Art.BossArt.ShockMark(g) + "_glow") != null, $"attack art: {g}'s split ground glows");
+            }
+            Check(Art.BossArt.Mark(Art.BossArt.WarnMark("hex") + "_glow") != null, "attack art: the Matriarch's rune circle glows");
+            Check(Art.BossArt.OrbTrail() != null, "attack art: the hex orb has its trail");
+            Check(new System.Collections.Generic.HashSet<string>(System.Array.ConvertAll(Art.BossArt.Guardians, Art.BossArt.WarnMark)).Count == 4,
+                "attack art: every guardian warns with its own mark");
         }
 
         private void TestDefeatMusic()
@@ -66,6 +91,87 @@ namespace AlchemistsArsenal.DebugTools
             int tier = 2, int tierNeeded = 2, ElementType flask = ElementType.Fire, ElementType counter = ElementType.Fire,
             int withdrew = 0, bool vials = true, bool bandolier = true, int lowestLevel = HeroCatalog.MaxLevel, int levelNeeded = 1)
             => new DefeatTips.Facts(grade, fighters, needed, tier, tierNeeded, flask, counter, withdrew, vials, bandolier, lowestLevel, levelNeeded);
+
+        /// <summary>A run that cleared every road before <paramref name="road"/>: its heroes' levels, its road tier, its gold.</summary>
+        private static Core.RunState Run(int road, int[] levels, int tier, int gold)
+        {
+            var s = new Core.RunState { day = 6, gold = gold, bestGrades = new int[BiomeLibrary.Count] };
+            for (int b = 0; b < road; b++) s.bestGrades[b] = 1;
+            s.roster = new List<HeroRecord>();
+            for (int n = 0; n < levels.Length; n++) { var h = HeroCatalog.NewHire("F" + n, n); h.level = levels[n]; h.deployed = true; s.roster.Add(h); }
+            foreach (var up in UpgradeCatalog.All)
+                if (!up.IsBench && (up.Requires.Length > 0 ? 2 : 1) <= tier) s.ownedUpgrades.Add(up.Id);
+            return s;
+        }
+
+        /// <summary>
+        /// The tip a player reads after losing a road names what is missing against the road's
+        /// needs (BiomeLibrary), first the most decisive, each with its price, and the gold still to earn.
+        /// </summary>
+        private void TestRoadTips()
+        {
+            const int peak = BiomeLibrary.Count - 1, caverns = 2;
+            ElementType Ctr(int road) => ContractBoard.Counter(ContractBoard.Dominant(ContractBoard.ThreatCounts(BiomeLibrary.Get(road))));
+            (List<DefeatTips.Tip> tips, string text) Read(Core.RunState s, int road, int sent, PotionGrade grade = PotionGrade.Great,
+                ElementType? flask = null, int downed = 0)
+            {
+                var f = DefeatTips.Facts.Of(s, road, grade, flask ?? Ctr(road), Ctr(road), sent, 0, downed);
+                var tips = DefeatTips.For(f);
+                var lines = new List<string>();
+                foreach (DefeatTips.Tip t in tips) lines.Add(DefeatTips.Text(t, f));
+                Debug.Log($"tips ({BiomeLibrary.Name(road)}): {string.Join(" | ", lines)}");
+                return (tips, string.Join(" | ", lines));
+            }
+            int hire3 = HeroCatalog.HireCost(2), tier2 = UpgradeCatalog.RoadTierCost(2) - UpgradeCatalog.RoadTierCost(1), lv2 = HeroCatalog.LevelUpCost(1);
+
+            // The Peak straight after the Swamp: two level-1 fighters, the first tier, little gold.
+            var (rush, rushText) = Read(Run(peak, new[] { 1, 1 }, 1, 100), peak, 2, downed: 2);
+            Check(rush.Count == 4 && rush[0] == DefeatTips.Tip.Hire && rush[1] == DefeatTips.Tip.RoadUpgrades
+                  && rush[2] == DefeatTips.Tip.LevelUp && rush[3] == DefeatTips.Tip.Earn,
+                $"tips (Peak): two fighters, first tier, level 1 -> hire, road upgrades, levels, then the gold to earn, all at once ({string.Join(",", rush)})");
+            int total = hire3 + tier2 + 3 * lv2;
+            Check(rushText.Contains("Matriarch") && rushText.Contains("fewer than 3 fighters") && rushText.Contains($"({hire3} g)")
+                  && rushText.Contains("Tempered Glass, Bandolier and Hardened Leathers") && rushText.Contains($"({tier2} g)")
+                  && rushText.Contains($"3 level-ups") && rushText.Contains($"({3 * lv2} g)")
+                  && rushText.Contains($"{total} g and you have 100 g") && rushText.Contains($"other {total - 100} g"),
+                $"tips (Peak): the Matriarch's 3-fighter gate is named, with every price and the sum ({total} g): {rushText}");
+            Check(rushText.Contains("replay " + BiomeLibrary.Name(1)),
+                $"tips (Peak): after a rout only one fighter is fit tomorrow, so the road to replay is one a lone fighter holds: {rushText}");
+            var (_, freshText) = Read(Run(peak, new[] { 1, 1 }, 1, 100), peak, 2, downed: 0);
+            Check(freshText.Contains("replay " + BiomeLibrary.Name(peak - 1)), $"tips (Peak): with everyone fit, the Swamp is the road to replay: {freshText}");
+            var (rich, _) = Read(Run(peak, new[] { 1, 1 }, 1, 5000), peak, 2);
+            Check(!rich.Contains(DefeatTips.Tip.Earn), $"tips (Peak): no gold tip when the fix is affordable ({string.Join(",", rich)})");
+
+            // Three owned but two sent: send them, do not hire.
+            var (sent2, sentText) = Read(Run(peak, new[] { 2, 2, 2 }, 2, 0), peak, 2);
+            Check(sent2[0] == DefeatTips.Tip.Send && !sent2.Contains(DefeatTips.Tip.Hire) && sentText.Contains("2 of your 3"),
+                $"tips (Peak): three on the roster, two sent -> send them all ({string.Join(",", sent2)})");
+
+            // Two fighters at level 2: the new hire still needs a level, said now, not after another defeat.
+            var (twoL2, twoText) = Read(Run(peak, new[] { 2, 2 }, 2, 0), peak, 2);
+            Check(twoL2[0] == DefeatTips.Tip.Hire && twoL2.Contains(DefeatTips.Tip.LevelUp) && twoText.Contains("the new hire too"),
+                $"tips (Peak): hiring the third fighter also names their level-up ({string.Join(",", twoL2)})");
+
+            var (kit, kitText) = Read(Run(peak, new[] { 2, 2, 2 }, 1, 0), peak, 3);
+            Check(kit[0] == DefeatTips.Tip.RoadUpgrades && kitText.Contains($"({tier2} g)"), $"tips (Peak): three at level 2, first tier -> the second tier first ({string.Join(",", kit)})");
+
+            var (lv, _) = Read(Run(peak, new[] { 1, 1, 2 }, 2, 0), peak, 3);
+            Check(lv[0] == DefeatTips.Tip.LevelUp, $"tips (Peak): every upgrade, two at level 1 -> level up first ({string.Join(",", lv)})");
+
+            var (poor, poorText) = Read(Run(peak, new[] { 2, 2, 2 }, 2, 0), peak, 3, PotionGrade.Poor);
+            Check(poor[0] == DefeatTips.Tip.Flasks && poorText.Contains("Okay flasks or better"), $"tips (Peak): every need met, Poor flasks -> the grade it needs ({string.Join(",", poor)})");
+
+            ElementType wrong = Ctr(peak) == ElementType.Water ? ElementType.Fire : ElementType.Water;
+            var (elem, _) = Read(Run(peak, new[] { 2, 2, 2 }, 2, 0), peak, 3, PotionGrade.Okay, wrong);
+            Check(elem[0] == DefeatTips.Tip.Element, $"tips (Peak): every need met, Okay flasks of the wrong element -> the element ({string.Join(",", elem)})");
+
+            // An earlier road: the Caverns alone and bare.
+            var (cav, cavText) = Read(Run(caverns, new[] { 1 }, 0, 0), caverns, 1);
+            Check(cav[0] == DefeatTips.Tip.Hire && cav[1] == DefeatTips.Tip.RoadUpgrades && cav[2] == DefeatTips.Tip.Earn
+                  && cavText.Contains($"({HeroCatalog.HireCost(1)} g)") && cavText.Contains($"({UpgradeCatalog.RoadTierCost(1)} g)")
+                  && !cavText.Contains("Tempered Glass") && cavText.Contains("replay " + BiomeLibrary.Name(caverns - 1)),
+                $"tips (Caverns): one bare fighter -> hire, the first tier only, then the gold from the Cinder Peaks ({string.Join(",", cav)}): {cavText}");
+        }
 
         private void TestDefeatTips()
         {

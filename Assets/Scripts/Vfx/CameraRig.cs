@@ -22,6 +22,8 @@ namespace AlchemistsArsenal.Vfx
 
         private Vector3 _panFrom, _panTo;
         private float _panT = 1f, _panSeconds;
+        private float _sizeFrom, _sizeTo;   // orthographic size; 0 = the pan leaves the zoom alone
+        private Camera _cam;
         private float _trauma;
         private readonly System.Random _rng = new System.Random(77);
 
@@ -37,13 +39,20 @@ namespace AlchemistsArsenal.Vfx
         }
 
         /// <summary>Glide to <paramref name="target"/> over <paramref name="seconds"/> (0 = cut).</summary>
-        public void PanTo(Vector3 target, float seconds)
+        public void PanTo(Vector3 target, float seconds) => PanTo(target, 0f, seconds);
+
+        /// <summary>Glide to <paramref name="target"/> and zoom to orthographic size <paramref name="size"/> (0 = keep it) together.</summary>
+        public void PanTo(Vector3 target, float size, float seconds)
         {
+            if (_cam == null) _cam = GetComponent<Camera>();
+            _sizeFrom = _cam.orthographicSize;
+            _sizeTo = size > 0f ? size : _sizeFrom;
             if (seconds <= 0f || SettingsService.ReduceMotion)
             {
                 BasePosition = target;
                 _panTo = target;
                 _panT = 1f;
+                _cam.orthographicSize = _sizeTo;
                 return;
             }
             _panFrom = BasePosition;
@@ -71,6 +80,7 @@ namespace AlchemistsArsenal.Vfx
                 _panT = Mathf.Min(1f, _panT + dt / Mathf.Max(0.01f, _panSeconds));
                 float e = _panT * _panT * (3f - 2f * _panT);
                 BasePosition = Vector3.Lerp(_panFrom, _panTo, e);
+                if (_cam != null) _cam.orthographicSize = Mathf.Lerp(_sizeFrom, _sizeTo, e);
             }
 
             Vector3 offset = Vector3.zero;
@@ -78,7 +88,7 @@ namespace AlchemistsArsenal.Vfx
             {
                 float k = _trauma * _trauma * maxOffset;
                 offset = new Vector3(((float)_rng.NextDouble() * 2f - 1f) * k, ((float)_rng.NextDouble() * 2f - 1f) * k, 0f);
-                _trauma = Mathf.Max(0f, _trauma - dt * 2.2f);
+                _trauma = Mathf.Max(0f, _trauma - dt * 2.2f * Mathf.Max(1f, Time.timeScale));
             }
             transform.position = BasePosition + offset;
         }

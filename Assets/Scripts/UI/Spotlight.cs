@@ -54,6 +54,10 @@ namespace AlchemistsArsenal.UI
         private float _introT = 1f, _fade;
         private Vector2 _centre, _vel;
         private Vector2 _r;   // radii in x and y, pixels
+        /// <summary>Notes a lesson must not be written over (the recipe card).</summary>
+        internal static readonly List<RectTransform> KeepClear = new List<RectTransform>();
+        private static readonly Vector3[] NoteCorners = new Vector3[4];
+
         private readonly List<Rect> _revealNow = new List<Rect>();
         private string _drawnKey = "";
 
@@ -274,6 +278,13 @@ namespace AlchemistsArsenal.UI
         /// </summary>
         private void PlaceCaption(Vector2 screen)
         {
+            var notes = new List<Rect>();
+            foreach (RectTransform n in KeepClear)
+            {
+                if (n == null || !n.gameObject.activeInHierarchy) continue;
+                n.GetWorldCorners(NoteCorners);
+                notes.Add(Rect.MinMaxRect(NoteCorners[0].x, NoteCorners[0].y, NoteCorners[2].x, NoteCorners[2].y));
+            }
             _caption.Set(_text?.Invoke());
             float px = _canvas != null && _canvas.scaleFactor > 0f ? _canvas.scaleFactor : 1f;   // canvas unit -> pixel
             Vector2 size = _captionRt.sizeDelta * px;
@@ -307,6 +318,7 @@ namespace AlchemistsArsenal.UI
                 var box = new Rect(c - half, size);
                 float cost = Overlap(box, inner) * 2f + Overlap(box, benchCaption) * 4f;
                 foreach (Rect r in _revealNow) cost += Overlap(box, r) * 3f;
+                foreach (Rect r in notes) cost += Overlap(box, r) * 3f;
                 if (cost < bestCost - 0.5f) { best = c; bestCost = cost; }
                 if (cost <= 0f) break;
             }

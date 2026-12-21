@@ -17,7 +17,7 @@ namespace AlchemistsArsenal.UI
     /// and what the potion actually did in the fight. The pay breakdown shows the
     /// grade multiplier explicitly (cat-1 legibility): a Poor potion visibly pays 40%.
     /// </summary>
-    public class EveningScreen : GameScreen
+    public partial class EveningScreen : GameScreen
     {
         private RectTransform _body;
         private TextMeshProUGUI _gold, _title;
@@ -51,6 +51,7 @@ namespace AlchemistsArsenal.UI
 
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             ((SkinImage)UIFactory.Box(transform, UITheme.Ground, Rt)).Skin = Skin.Oak;
 
             // --- header ------------------------------------------------------
@@ -104,6 +105,8 @@ namespace AlchemistsArsenal.UI
         protected override void OnShow()
         {
             RunState s = SaveSystem.Instance.State;
+            bool fromDiary = DiaryScreen.ClosedToEvening;   // read and clear first, so no early return leaves it set
+            DiaryScreen.ClosedToEvening = false;
             if (GameLoopManager.Instance != null && GameLoopManager.Instance.EveningResumed)
             {
                 // Back from the map: the same evening, on the tab the player left.
@@ -138,7 +141,7 @@ namespace AlchemistsArsenal.UI
 
             // Rookie reacts to the potion grade in Animalese (cat 7).
             var r = GameLoopManager.Instance != null ? GameLoopManager.Instance.LatestReport : null;
-            if (r != null)
+            if (r != null && !fromDiary)
             {
                 bool happy = r.won && r.craftedGrade is PotionGrade.Great or PotionGrade.Perfect;
                 AudioManager.Speak(happy ? "ha ha gu-d fla-she wi-tch" : "nu gu-d dis wun to sla-dge", happy ? 1.2f : 0.85f);
@@ -151,6 +154,7 @@ namespace AlchemistsArsenal.UI
         {
             Clear();
             SelectTab(EveTab.Report);
+            ClearNight();
 
             var r = GameLoopManager.Instance != null ? GameLoopManager.Instance.LatestReport : null;
             if (r == null)
@@ -163,16 +167,38 @@ namespace AlchemistsArsenal.UI
             BuildJob(r);
             BuildPerformance(r);
             BuildLedgerStrip(r);
+            if (Art.Look.On) LookParts.Grow(_body, 1.18f);
+            FitOutcome();
+        }
+
+        private Image _outcomeCard;
+        private RectTransform _outcomeText;
+
+        /// <summary>The road sheet grows downward when its text (a long defeat's tips) needs more room; it never shrinks.</summary>
+        private void FitOutcome()
+        {
+            if (_outcomeCard == null || _outcomeText == null) return;
+            RectTransform card = _outcomeCard.rectTransform, parent = card.parent as RectTransform;
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(card);
+            float need = LayoutUtility.GetPreferredHeight(_outcomeText) - _outcomeText.rect.height;
+            if (need <= 0f || parent == null || parent.rect.height <= 0f) return;
+            Vector2 min = card.anchorMin;
+            min.y = Mathf.Max(0f, min.y - (need + 12f) / parent.rect.height);
+            card.anchorMin = min;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(card);
         }
 
         private void BuildOutcome(ExpeditionReport r)
         {
             var card = UIKit.Card(_body, "On the road", out Transform c, spacing: 8f, ground: UITheme.Parchment);
-            UIFactory.Place(card.rectTransform, 0f, 0.34f, 0.32f, 1f);
+            Hang(card, 0, 0f, 0.34f, 0.32f, 1f);
+            _outcomeCard = card;
+            _outcomeText = c as RectTransform;
 
             var headline = UIFactory.Title(c, r.won ? "Victory" : "Defeat", UITheme.SizeTitle + 6,
                 r.won ? UITheme.Ok : UITheme.Danger);
-            UIFactory.FixedHeight(headline.gameObject, 46f);
+            UIFactory.FixedHeight(headline.gameObject, Art.Look.Pick(46f, 54f, 64f, 46f));
 
             // Say WHY. A defeat with no explanation is what let "ran out of
             // flasks" look like a bug rather than a result.
@@ -232,7 +258,7 @@ namespace AlchemistsArsenal.UI
             if (r.contracts.Count > 1) { BuildJobs(r); return; }
 
             var card = UIKit.Card(_body, "The job", out Transform c, spacing: 8f, ground: UITheme.Parchment);
-            UIFactory.Place(card.rectTransform, 0.34f, 0.34f, 0.66f, 1f);
+            Hang(card, 1, 0.34f, 0.34f, 0.66f, 1f);
 
             bool hasJob = !string.IsNullOrEmpty(r.contractTitle);
             if (hasJob)
@@ -284,19 +310,19 @@ namespace AlchemistsArsenal.UI
         private void BuildJobs(ExpeditionReport r)
         {
             var card = UIKit.Card(_body, $"The jobs, {r.contracts.Count} fighters", out Transform c, spacing: 6f, ground: UITheme.Parchment);
-            UIFactory.Place(card.rectTransform, 0.34f, 0.34f, 0.66f, 1f);
+            Hang(card, 1, 0.34f, 0.34f, 0.66f, 1f);
 
             foreach (ExpeditionReport.ContractLine line in r.contracts)
             {
-                Image row = UIKit.Surface(c, out Transform inner, UITheme.SurfaceHi, UITheme.LineSoft, "JobRow");
+                Image row = UIKit.Surface(c, out Transform inner, UITheme.Alpha(UITheme.Ink900, 0.07f), Color.clear, "JobRow");   // a faint ink strip; a coloured border would show through the see-through fill as a brown bar
                 UIFactory.FixedHeight(row.gameObject, 58f);
                 var face = UIFactory.Icon(inner, Art.PixelSprites.Buyer(line.portraitId), 40f);
                 UIFactory.Place(face.rectTransform, 0.01f, 0.1f, 0.15f, 0.9f);
                 var who = UIFactory.Label(inner,
                     $"<b>{line.heroName}</b>  <size=85%>{line.title}</size>\n" +
-                    $"<size=85%><color=#{ColorUtility.ToHtmlStringRGB(UITheme.Element(line.element))}>{line.element}</color>, wanted " +
-                    $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(line.required))}>{line.required.ToString()}</color>, carried " +
-                    $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.GradeColor(line.delivered))}>{line.delivered.ToString()}</color></size>",
+                    $"<size=85%><color=#{ColorUtility.ToHtmlStringRGB(UITheme.Inked(UITheme.Element(line.element)))}>{line.element}</color>, wanted " +
+                    $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.Inked(UITheme.GradeColor(line.required)))}>{line.required.ToString()}</color>, carried " +
+                    $"<color=#{ColorUtility.ToHtmlStringRGB(UITheme.Inked(UITheme.GradeColor(line.delivered)))}>{line.delivered.ToString()}</color></size>",
                     UITheme.SizeSmall, UITheme.TextHi, TextAlignmentOptions.Left);
                 UIFactory.Place(who.rectTransform, 0.17f, 0f, 0.76f, 1f);
                 var paid = UIFactory.MonoLabel(inner, r.won ? $"{line.paid} g" : "0 g", UITheme.SizeBody,
@@ -341,7 +367,7 @@ namespace AlchemistsArsenal.UI
         private void BuildPerformance(ExpeditionReport r)
         {
             var card = UIKit.Card(_body, "What the potion did", out Transform c, spacing: 8f, ground: UITheme.Parchment);
-            UIFactory.Place(card.rectTransform, 0.68f, 0.34f, 1f, 1f);
+            Hang(card, 2, 0.68f, 0.34f, 1f, 1f);
 
             foreach (var b in r.bombs)
             {
@@ -371,6 +397,7 @@ namespace AlchemistsArsenal.UI
 
         private void BuildLedgerStrip(ExpeditionReport r)
         {
+            if (Art.Look.On) { LookNight(r); return; }
             var card = UIKit.Card(_body, "Brought home", out Transform c, spacing: 6f, ground: UITheme.Parchment);
             UIFactory.Place(card.rectTransform, 0f, 0f, 1f, 0.31f);
 
@@ -409,6 +436,7 @@ namespace AlchemistsArsenal.UI
             Clear();
             SelectTab(EveTab.Upgrades);
             RunState s = SaveSystem.Instance.State;
+            if (Art.Look.On) { LookUpgrades(s); return; }
 
             var card = UIKit.Card(_body, $"Upgrades ({s.gold} g on hand)", out Transform c, spacing: 6f, ground: UITheme.Parchment);
             UIFactory.Stretch(card.rectTransform);
@@ -483,29 +511,36 @@ namespace AlchemistsArsenal.UI
         }
 
         /// <summary>
-        /// The two machines that are built from several pieces, laid out as they stand on the bench
+        /// The things that are built from several pieces, laid out as they stand on the bench
         /// (back to front, in the bench's own draw order), or null for a card with one picture.
         /// </summary>
         private static List<ShopPreview.Layer> ComposedPreview(string id)
         {
             if (id == UpgradeCatalog.ClockworkStirrer)
             {
-                Vector2 crown = Crafting.CauldronView.CrownOffset;
-                float k = Crafting.CauldronView.PotScale;
-                return new List<ShopPreview.Layer>
+                float k = Crafting.CauldronView.PotScale, u = k / 128f;
+                Vector2 eye = Art.ShopArt.MouthOffset * k + new Vector2(0f, 0.55f * k);   // as CauldronView.BuildClockwork, pot at the origin
+                Vector2 plate = eye - Crafting.CauldronView.GuideEyeAt * u;
+                Vector2 hub = plate + Crafting.CauldronView.GearAt[Crafting.CauldronView.GearAt.Length - 1] * u;
+                Vector2 pin = hub + new Vector2(Crafting.CauldronView.CrankPinPx * u, 0f);
+                Vector2 d = eye - pin;
+                var layers = new List<ShopPreview.Layer>
                 {
                     new ShopPreview.Layer(Art.ShopArt.PotBack(true), Vector2.zero, k),
                     new ShopPreview.Layer(Art.ShopArt.Liquid(ElementType.Nature), Vector2.zero, k),
-                    new ShopPreview.Layer(Art.ShopArt.Paddle(), crown, k * 0.95f),
+                    new ShopPreview.Layer(Art.ShopArt.Paddle(), pin, k, Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg),
                     new ShopPreview.Layer(Art.ShopArt.PotFront(true), Vector2.zero, k),
-                    new ShopPreview.Layer(Art.ShopArt.Gantry(), crown, k),
-                    new ShopPreview.Layer(Art.ShopArt.Gear(), crown + new Vector2(0f, 0.55f), k),
+                    new ShopPreview.Layer(Art.ShopArt.ClockBracket(), plate, k),
                 };
+                for (int i = 0; i < Crafting.CauldronView.GearAt.Length; i++)
+                    layers.Add(new ShopPreview.Layer(Art.ShopArt.Gear(), plate + Crafting.CauldronView.GearAt[i] * u, Crafting.CauldronView.GearScale[i] * k));
+                layers.Add(new ShopPreview.Layer(Art.ShopArt.ClockCrank(), hub, k));
+                return layers;
             }
             if (id == UpgradeCatalog.SteepingVat)
             {
                 float k = Crafting.SteepBench.JarScale;
-                return new List<ShopPreview.Layer>
+                var vat = new List<ShopPreview.Layer>
                 {
                     new ShopPreview.Layer(Art.MaltArt.JarBack(), Vector2.zero, k),
                     new ShopPreview.Layer(Art.MaltArt.JarWater(Crafting.SteepBench.WaterRow), Vector2.zero, k),
@@ -513,6 +548,25 @@ namespace AlchemistsArsenal.UI
                     new ShopPreview.Layer(Art.MaltArt.JarFront(true), Vector2.zero, k),
                     new ShopPreview.Layer(Art.ShopArt.Gear(), Crafting.SteepBench.JarOffset(Art.MaltArt.JarW * 0.5f, -2f), k),
                 };
+                // The skimmer over the vat, as SteepBench.BuildSkimmer sets it: bracket, gear train, crank, and the spoon arm at rest.
+                const float sk = 0.6f, su = sk / 128f;
+                Vector2[] at = Crafting.CauldronView.GearAt;
+                Vector2 hub = Crafting.SteepBench.JarOffset(Art.MaltArt.JarW * 0.5f + 2f, 1f) + new Vector2(0f, 1.75f);
+                Vector2 plate = hub - at[at.Length - 1] * su;
+                Vector2 rest = Crafting.SteepBench.JarOffset(Art.MaltArt.JarW * 0.5f + 7f, 1f) + new Vector2(0f, 0.5f);
+                Vector2 arm = rest - hub;
+                vat.Add(new ShopPreview.Layer(Art.ShopArt.SieveArm() ?? Art.ShopArt.Paddle(), hub, 0.5f, Mathf.Atan2(arm.x, -arm.y) * Mathf.Rad2Deg));
+                vat.Add(new ShopPreview.Layer(Art.ShopArt.ClockBracket(), plate, sk));
+                for (int i = 0; i < at.Length; i++)
+                    vat.Add(new ShopPreview.Layer(Art.ShopArt.Gear(), plate + at[i] * su, Crafting.CauldronView.GearScale[i] * sk));
+                vat.Add(new ShopPreview.Layer(Art.ShopArt.ClockCrank(), hub, sk));
+                return vat;
+            }
+            if (id == UpgradeCatalog.DryingRack)
+            {
+                var rack = new List<ShopPreview.Layer>();
+                foreach (var (art, at, size) in Crafting.HerbRack.AtRest()) rack.Add(new ShopPreview.Layer(art, at, size));
+                return rack;
             }
             return null;
         }
@@ -521,12 +575,14 @@ namespace AlchemistsArsenal.UI
         private static Sprite[] Preview(string id) => id switch
         {
             UpgradeCatalog.DraughtKiln => new[] { Art.MaltArt.Kiln(true) },
-            UpgradeCatalog.DryingRack => new[] { Art.ShopArt.DryingRack(), Art.ShopProps.HerbBundle(4) },
-            UpgradeCatalog.BrassMortar => new[] { Art.ShopArt.CrusherFrame(), Art.ShopArt.MortarBack(true), Art.ShopArt.CrusherRam(), Art.ShopArt.MortarFront(true) },
-            UpgradeCatalog.GlassFunnel => new[] { Art.ShopArt.Doser() },
-            UpgradeCatalog.HeavierFlasks or UpgradeCatalog.TemperedGlass => new[] { Art.PixelSprites.Flask(ElementType.Fire) },
-            UpgradeCatalog.SpareVials or UpgradeCatalog.Bandolier => new[] { Art.PixelSprites.Flask(ElementType.Water) },
+            UpgradeCatalog.MechanicalPestle => new[] { Art.ShopArt.CrusherFrame(), Art.ShopArt.CrusherRam(), Art.ShopArt.CrusherArm() },
+            UpgradeCatalog.TurningScrew => Art.ShopArt.Press(brass: true),
+            UpgradeCatalog.HeavierFlasks => new[] { Art.Look.Sprite("up_heavy") ?? Art.PixelSprites.Flask(ElementType.Fire) },
+            UpgradeCatalog.TemperedGlass => new[] { Art.Look.Sprite("up_temper") ?? Art.PixelSprites.Flask(ElementType.Fire) },
+            UpgradeCatalog.SpareVials => new[] { Art.Look.Sprite("up_vials") ?? Art.PixelSprites.Flask(ElementType.Water) },
+            UpgradeCatalog.Bandolier => new[] { Art.Look.Sprite("up_band") ?? Art.PixelSprites.Flask(ElementType.Water) },
             UpgradeCatalog.ThickBoots or UpgradeCatalog.HardLeathers => new[] { Art.PixelSprites.Fighter("rookie") },
+            UpgradeCatalog.QuickHands => new[] { Art.Look.Sprite("up_quick") },
             _ => new[] { Art.PixelSprites.Star() },
         };
 
@@ -567,23 +623,22 @@ namespace AlchemistsArsenal.UI
             int cap = s.DeployCap;
             int outToday = CountDeployed(s);
 
-            var card = UIKit.Card(_body,
-                $"Party: {outToday} of {cap} going out, {s.gold} g on hand",
-                out Transform c, spacing: 8f, ground: UITheme.Parchment);
-            UIFactory.Stretch(card.rectTransform);
-
-            // What the last level-up changed, until the roster is left.
-            if (!string.IsNullOrEmpty(LevelUpNote))
-            {
-                var note = UIFactory.Label(c, LevelUpNote, UITheme.SizeSmall, UITheme.CandleHot, TextAlignmentOptions.Left);
-                UIFactory.FixedHeight(note.gameObject, 24f);
-            }
-
+            string title = $"Party: {outToday} of {cap} going out, {s.gold} g on hand";
+            Transform c = LookParty(title);
+            bool hiring = s.roster.Count < HeroCatalog.MaxRoster;   // with nobody left to sign on there is no card
+            if (s.FindHero(_picked) == null && !(hiring && _picked == HirePick)) _picked = s.roster.Count > 0 ? s.roster[0].id : HirePick;
             foreach (HeroRecord hero in s.roster)
-                BuildHeroRow(c, s, hero, outToday, cap);
+                BuildHeroCard(c, s, hero, outToday, cap);
+            if (hiring) BuildHireCard(c, s);
+            LookParts.Grow(c, 1.2f);
 
-            BuildHireRow(c, s);
+            HeroRecord shown = _picked == HirePick ? HeroCatalog.CandidateFor(s.day, s.roster) : s.FindHero(_picked);
+            MusterScroll(_body, s, shown, hired: _picked != HirePick, HeroCatalog.HireCost(s.roster.Count));
         }
+
+        /// <summary>Whose scroll is unrolled: a hero's id, or <see cref="HirePick"/> for the one asking to sign on.</summary>
+        private string _picked;
+        private const string HirePick = "hire";
 
         private static int CountDeployed(RunState s)
         {
@@ -592,41 +647,9 @@ namespace AlchemistsArsenal.UI
             return n;
         }
 
-        private void BuildHeroRow(Transform parent, RunState s, HeroRecord hero, int outToday, int cap)
+        private void BuildHeroCard(Transform parent, RunState s, HeroRecord hero, int outToday, int cap)
         {
-            Image row = UIKit.Surface(parent, out Transform inner, UITheme.SurfaceHi, UITheme.LineSoft, "HeroRow");
-            UIFactory.FixedHeight(row.gameObject, 96f);
-
-            var portrait = UIKit.Portrait(inner, Art.PixelSprites.Fighter(hero.portraitId), 64f);
-            UIFactory.Place((RectTransform)portrait.transform.parent.parent, 0.008f, 0.08f, 0.082f, 0.92f);
-
-            var name = UIFactory.VStack(inner, 2f, new RectOffset(10, 8, 12, 12));
-            UIFactory.Place((RectTransform)name.transform, 0.09f, 0f, 0.46f, 1f);
-            var who = UIFactory.Label(name.transform, hero.displayName, UITheme.SizeBody, UITheme.TextHi,
-                TextAlignmentOptions.TopLeft, true);
-            UIFactory.FixedHeight(who.gameObject, 24f);
-            var sub = UIFactory.Label(name.transform, hero.Subtitle, UITheme.SizeSmall,
-                UITheme.Element(hero.affinity), TextAlignmentOptions.TopLeft);
-            UIFactory.Flex(sub.gameObject, 1f, 1f);
-            // The numbers the next fight builds this fighter from, and the next level's.
-            HeroStats now = HeroStats.For(hero.level, s);
-            string stats = $"Lv {hero.level},  {now.Hp} HP,  {now.Damage} base dmg,  +{now.FlaskBonus} flasks";
-            if (HeroCatalog.CanLevel(hero))
-            {
-                HeroStats next = HeroStats.For(hero.level + 1, s);
-                stats += $"   <color=#{ColorUtility.ToHtmlStringRGB(UITheme.TextLow)}>next: {next.Hp} HP, {next.Damage} dmg, +{next.FlaskBonus}</color>";
-            }
-            var statLine = UIFactory.MonoLabel(name.transform, stats, UITheme.SizeTiny, UITheme.TextMid, TextAlignmentOptions.TopLeft);
-            UIFactory.FixedHeight(statLine.gameObject, 18f);
-
-            var perk = UIFactory.VStack(inner, 2f, new RectOffset(8, 8, 12, 12));
-            UIFactory.Place((RectTransform)perk.transform, 0.46f, 0f, 0.725f, 1f);
-            var atk = UIFactory.Label(perk.transform, HeroPerks.AttunementBlurb(hero.affinity),
-                UITheme.SizeSmall, UITheme.TextMid, TextAlignmentOptions.TopLeft);
-            UIFactory.Flex(atk.gameObject, 1f, 1f);
-            var def = UIFactory.Label(perk.transform, HeroPerks.WardBlurb(hero.affinity),
-                UITheme.SizeSmall, UITheme.TextLow, TextAlignmentOptions.TopLeft);
-            UIFactory.Flex(def.gameObject, 1f, 1f);
+            Transform inner = FighterCard(parent, s, hero, hero.id, $"{HeroPerks.PerkName(hero.affinity, hero.archetypeId)}, level {hero.level}");
 
             // Capture into locals before the lambdas: closing over the foreach
             // variable is the classic bug in a row builder like this.
@@ -638,7 +661,7 @@ namespace AlchemistsArsenal.UI
                 maxed ? "MAX LEVEL" : $"Level up: {levelCost} g",
                 maxed ? (System.Action)null : () => LevelHero(heroId, levelCost),
                 primary: !maxed);
-            UIFactory.Place(lvl.image.rectTransform, 0.735f, 0.52f, 0.99f, 0.94f);
+            CardSlot(lvl, 0);
             lvl.interactable = !maxed && s.gold >= levelCost;
 
             bool resting = !hero.IsFit(s.day);
@@ -655,47 +678,24 @@ namespace AlchemistsArsenal.UI
             var dep = UIFactory.Button(inner, deployCaption,
                 resting || leads ? (System.Action)null : () => ToggleDeploy(heroId),
                 primary: hero.deployed && !resting);
-            UIFactory.Place(dep.image.rectTransform, 0.735f, 0.06f, 0.99f, 0.48f);
+            CardSlot(dep, 1);
             dep.interactable = !resting && !wouldExceed && !leads;
         }
 
-        private void BuildHireRow(Transform parent, RunState s)
+        private void BuildHireCard(Transform parent, RunState s)
         {
-            Image row = UIKit.Surface(parent, out Transform inner, UITheme.Surface, UITheme.LineSoft, "HireRow");
-            UIFactory.FixedHeight(row.gameObject, 96f);
-
-            bool full = s.roster.Count >= HeroCatalog.MaxRoster;
             bool unlocked = HeroCatalog.CanHire(s);
-            HeroRecord candidate = full ? null : HeroCatalog.CandidateFor(s.day, s.roster);
+            HeroRecord candidate = HeroCatalog.CandidateFor(s.day, s.roster);
             int cost = HeroCatalog.HireCost(s.roster.Count);
+            Transform inner = FighterCard(parent, s, candidate, HirePick, $"{HeroPerks.PerkName(candidate.affinity, candidate.archetypeId)}, not hired");
 
-            if (candidate != null)
-            {
-                var portrait = UIKit.Portrait(inner, Art.PixelSprites.Buyer(candidate.portraitId), 64f);
-                UIFactory.Place((RectTransform)portrait.transform.parent.parent, 0.008f, 0.08f, 0.082f, 0.92f);
-            }
-
-            var text = UIFactory.VStack(inner, 2f, new RectOffset(10, 8, 12, 12));
-            UIFactory.Place((RectTransform)text.transform, 0.09f, 0f, 0.725f, 1f);
-
-            string headline = full ? "The notice board is empty"
-                : !unlocked ? "Nobody will sign on yet"
-                : $"{candidate.displayName} is looking for work";
-            var head = UIFactory.Label(text.transform, headline, UITheme.SizeBody, UITheme.TextHi,
-                TextAlignmentOptions.TopLeft, true);
-            UIFactory.FixedHeight(head.gameObject, 24f);
-
-            string detail = full ? $"You are keeping {HeroCatalog.MaxRoster} already."
-                : !unlocked ? "Come back once you have brought a road home."
-                : $"{candidate.Subtitle}. {HeroPerks.AttunementBlurb(candidate.affinity)}";
-            var body = UIFactory.Label(text.transform, detail, UITheme.SizeSmall, UITheme.TextLow,
-                TextAlignmentOptions.TopLeft);
-            UIFactory.Flex(body.gameObject, 1f, 1f);
-
-            bool canBuy = !full && unlocked && s.gold >= cost;
-            var hire = UIFactory.Button(inner, full || !unlocked ? "—" : $"Hire: {cost} g",
+            bool canBuy = unlocked && s.gold >= cost;
+            var hire = UIFactory.Button(inner, unlocked ? $"Hire: {cost} g" : "Not yet",
                 canBuy ? () => HireCandidate(cost) : (System.Action)null, primary: canBuy);
-            UIFactory.Place(hire.image.rectTransform, 0.735f, 0.28f, 0.99f, 0.72f);
+            CardSlot(hire, 0);
+            if (!unlocked)
+                LookParts.Text(inner, "Signs on once you have brought a road home", UITheme.SizeSmall, UITheme.TextMid,
+                    TextAlignmentOptions.Left, CardSlots[1].x, CardSlots[1].y, CardSlots[1].z, CardSlots[1].w, wrap: true);
             hire.interactable = canBuy;
         }
 
@@ -711,6 +711,7 @@ namespace AlchemistsArsenal.UI
             HeroStats before = HeroStats.For(hero.level, s);
             s.AddGold(-cost);
             hero.level++;
+            _picked = heroId;   // their scroll shows what the level bought
             HeroStats after = HeroStats.For(hero.level, s);
             LevelUpNote = $"{hero.displayName} reached Lv {hero.level}: HP {before.Hp} → {after.Hp}, " +
                           $"base damage {before.Damage} → {after.Damage}, flasks +{before.FlaskBonus} → +{after.FlaskBonus}";
@@ -731,6 +732,8 @@ namespace AlchemistsArsenal.UI
             hired.deployed = CountDeployed(s) < s.DeployCap;
             s.AddGold(-cost);
             s.roster.Add(hired);
+            _picked = hired.id;   // the seal goes on the scroll that was asking
+            Story.DiaryManager.EvaluateStory(s);
             SaveSystem.Instance.MarkDirty();
             AudioManager.Play(Sfx.Coin);
             _gold.text = $"{s.gold} g";
@@ -769,6 +772,7 @@ namespace AlchemistsArsenal.UI
         private void SelectTab(EveTab active)
         {
             _activeTab = active;
+            if (Art.Look.On) { PaintTabs(); return; }
             for (int i = 0; i < _tabButtons.Length; i++)
             {
                 Button b = _tabButtons[i];

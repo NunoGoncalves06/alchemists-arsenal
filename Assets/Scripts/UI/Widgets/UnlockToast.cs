@@ -33,7 +33,7 @@ namespace AlchemistsArsenal.UI
         {
             var card = UIFactory.Panel(root, UITheme.Alpha(UITheme.Parchment, 0.97f), "Card");
             _card = card.rectTransform;
-            UIFactory.Place(_card, 0.72f, 0.80f, 0.985f, 0.885f);
+            UIFactory.Place(_card, Art.Look.On ? 0.3675f : 0.72f, Art.Look.On ? 0.90f : 0.80f, Art.Look.On ? 0.6325f : 0.985f, Art.Look.On ? 0.985f : 0.885f);
             card.raycastTarget = false;
             _group = card.gameObject.AddComponent<CanvasGroup>();
             _group.blocksRaycasts = false;

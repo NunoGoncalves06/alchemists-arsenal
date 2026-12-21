@@ -260,8 +260,8 @@ namespace AlchemistsArsenal.Crafting
                 _text.textWrappingMode = TextWrappingModes.NoWrap;
                 _text.rectTransform.sizeDelta = new Vector2(3f, 0.5f);
                 _text.sortingOrder = Mathf.Max(order, _order + 8);
-                _tagEdge = Part(go.transform, "TagEdge", new Color(0.48f, 0.32f, 0.20f), _order + 6, Vector3.one, Vector2.zero);
-                _tag = Part(go.transform, "Tag", new Color(0.15f, 0.19f, 0.17f), _order + 7, Vector3.one, Vector2.zero);
+                _tagEdge = Part(go.transform, "TagEdge", Look.On ? UI.UITheme.Brass : new Color(0.48f, 0.32f, 0.20f), _order + 6, Vector3.one, Vector2.zero);
+                _tag = Part(go.transform, "Tag", Look.On ? UI.UITheme.Ground : new Color(0.15f, 0.19f, 0.17f), _order + 7, Vector3.one, Vector2.zero);
             }
             text ??= "";
             if (_text.text == text) return;

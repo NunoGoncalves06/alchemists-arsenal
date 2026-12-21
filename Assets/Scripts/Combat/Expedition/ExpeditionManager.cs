@@ -166,7 +166,7 @@ namespace AlchemistsArsenal.Combat
                         Lose($"Wave {WaveNumber} held out - {left} still standing when the party fell back.");
                         yield break;
                     }
-                    yield return null;
+                    yield return Step;
                 }
                 WavesCleared++;
                 yield return WaitOrLose(gapBetweenWaves);
@@ -200,7 +200,7 @@ namespace AlchemistsArsenal.Combat
                         Lose("The boss drove the party off.");
                         yield break;
                     }
-                    yield return null;
+                    yield return Step;
                 }
             }
 
@@ -208,6 +208,9 @@ namespace AlchemistsArsenal.Combat
             if (WavesCleared >= TotalWaves) Win();
             else Lose($"Only {WavesCleared} of {TotalWaves} waves were cleared.");
         }
+
+        /// <summary>The road runs on the fixed clock, so waves and timeouts fall on the same step at 1x, 2x and 4x.</summary>
+        private static readonly WaitForFixedUpdate Step = new WaitForFixedUpdate();
 
         private IEnumerator WaitOrLose(float seconds)
         {
@@ -220,7 +223,7 @@ namespace AlchemistsArsenal.Combat
                     yield break;
                 }
                 t += Time.deltaTime;
-                yield return null;
+                yield return Step;
             }
         }
 

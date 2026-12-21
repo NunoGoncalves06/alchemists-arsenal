@@ -33,6 +33,7 @@ namespace AlchemistsArsenal.UI
             var dim = UIFactory.Panel(root, UITheme.Alpha(UITheme.Ground, 0.82f), "Dim");
             UIFactory.Stretch(dim.rectTransform);   // also swallows clicks meant for the shop behind
 
+            if (Art.Look.On) { BuildLook(root, menu); root.gameObject.SetActive(false); return menu; }
             var panel = UIFactory.Panel(root, UITheme.Surface, "Panel");
             UIFactory.Place(panel.rectTransform, 0.32f, 0.16f, 0.68f, 0.84f);
             var col = UIFactory.VStack(panel.transform, 12f, new RectOffset(28, 28, 26, 26));
@@ -57,6 +58,32 @@ namespace AlchemistsArsenal.UI
 
             root.gameObject.SetActive(false);
             return menu;
+        }
+
+        /// <summary>The looks keep the sound levels apart from the two ways out of the menu.</summary>
+        private static void BuildLook(Transform root, PauseMenu menu)
+        {
+            const string saved = "Your run is saved. This morning starts again when you continue.";
+            bool library = Art.Look.Now == Art.Look.Kind.Library;
+            Transform say = library ? LookParts.Banner(root, 0.16f, 0.17f, 0.39f, 1.02f) : LookParts.Window(root, "Say", 0.62f, 0.02f, 0.98f, 0.42f);
+            LookParts.Text(say, "Paused", library ? 56 : 48, UITheme.Candle, TMPro.TextAlignmentOptions.Center, 0.06f, library ? 0.76f : 0.72f, 0.94f, library ? 0.90f : 0.94f, display: true);
+            LookParts.Text(say, "The morning clock is stopped.", UITheme.SizeBody, UITheme.TextMid, TMPro.TextAlignmentOptions.Center, 0.08f, library ? 0.69f : 0.62f, 0.92f, library ? 0.75f : 0.72f, wrap: true);
+            var resume = UIFactory.Button(say, "RESUME", menu.Close);
+            var title = UIFactory.Button(say, "MAIN MENU", menu.ToMainMenu, primary: false);
+            if (library)
+            {
+                UIFactory.Place(resume.image.rectTransform, 0.13f, 0.54f, 0.87f, 0.64f);
+                UIFactory.Place(title.image.rectTransform, 0.13f, 0.43f, 0.87f, 0.52f);
+            }
+            else
+            {
+                UIFactory.Place(resume.image.rectTransform, 0.08f, 0.36f, 0.92f, 0.57f);
+                UIFactory.Place(title.image.rectTransform, 0.08f, 0.18f, 0.92f, 0.34f);
+            }
+            LookParts.Text(say, saved, UITheme.SizeSmall, UITheme.TextMid, TMPro.TextAlignmentOptions.Top, 0.1f, library ? 0.28f : 0.05f, 0.9f, library ? 0.41f : 0.17f, wrap: true);
+
+            Transform panel = library ? LookParts.Window(root, "Levels", 0.42f, 0.42f, 0.86f, 0.90f) : LookParts.Window(root, "Levels", 0.02f, 0.02f, 0.61f, 0.42f);
+            SettingsScreen.Controls(panel);
         }
 
         public void Open()

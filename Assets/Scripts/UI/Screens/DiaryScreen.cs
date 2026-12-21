@@ -6,6 +6,7 @@ using TMPro;
 using AlchemistsArsenal.Core;
 using AlchemistsArsenal.Combat;
 using AlchemistsArsenal.Story;
+using AlchemistsArsenal.Audio;
 
 namespace AlchemistsArsenal.UI
 {
@@ -16,11 +17,13 @@ namespace AlchemistsArsenal.UI
     /// <see cref="StoryStage"/>), and the text typed out on the right. An entry
     /// with authored frames shows those instead.
     /// </summary>
-    public class DiaryScreen : GameScreen
+    public partial class DiaryScreen : GameScreen
     {
         public static string OpenEntryId;
         /// <summary>Set by the Day-Intro card so CLOSE returns to the morning, not the Evening.</summary>
         public static bool FromOpeningCinematic;
+        /// <summary>Set on CLOSE so the Evening, shown again, does not replay its greeting.</summary>
+        public static bool ClosedToEvening;
 
         private RectTransform _cut, _proceduralScene;
         private Image _frameImg;
@@ -34,6 +37,7 @@ namespace AlchemistsArsenal.UI
 
         protected override void Build()
         {
+            if (Art.Look.On) { BuildLook(); return; }
             UIFactory.Box(transform, UITheme.Ink900, Rt);
             var book = UIFactory.Panel(transform, UITheme.WoodDark, "Book");
             var brt = book.rectTransform;
@@ -87,6 +91,8 @@ namespace AlchemistsArsenal.UI
 
         protected override void OnShow()
         {
+            AudioManager.StopSpeech();   // the Evening's Animalese line must not run on into the book
+            AudioManager.Play(Sfx.Tab);
             var s = SaveSystem.Instance.State;
             _ids = new List<string>();
             foreach (var e in DiaryManager.All)
@@ -127,6 +133,7 @@ namespace AlchemistsArsenal.UI
             // How far the story has come: the pages still blank are the ones not yet earned.
             int blank = DiaryManager.All.Count - _ids.Count;
             _pageOf.text = blank > 0 ? $"{_index + 1}/{_ids.Count}, {blank} still blank" : $"{_index + 1}/{_ids.Count}";
+            ShowIndex();
             if (_typing != null) StopCoroutine(_typing);
             _typing = StartCoroutine(TypeOut(entry.entryText));
 
@@ -180,6 +187,8 @@ namespace AlchemistsArsenal.UI
         private void Close()
         {
             OpenEntryId = null;
+            AudioManager.StopSpeech();
+            ClosedToEvening = !FromOpeningCinematic;
             if (FromOpeningCinematic)
             {
                 FromOpeningCinematic = false;

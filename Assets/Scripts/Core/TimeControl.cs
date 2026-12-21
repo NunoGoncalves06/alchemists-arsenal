@@ -24,6 +24,12 @@ namespace AlchemistsArsenal.Core
         /// <summary>The game is paused (the pause menu, a held lesson): the morning and its benches stand still.</summary>
         public static bool Paused => Instance != null && Instance.IsPaused;
 
+        /// <summary>
+        /// Game time for words and numbers that have to be read: held while paused, and never
+        /// quicker than at 2x, so at 4x they stay up as long as they do at 2x.
+        /// </summary>
+        public static float ReadingDeltaTime => Time.timeScale > 2f ? Time.deltaTime * 2f / Time.timeScale : Time.deltaTime;
+
         public event Action<float> OnScaleChanged;
 
         private void Awake()

@@ -26,7 +26,7 @@ namespace AlchemistsArsenal.UI
     /// ends (<see cref="StoryDirector.Finished"/>) and saved, so quitting halfway
     /// through a chain only replays what was not yet seen.
     /// </summary>
-    public class CutsceneScreen : GameScreen
+    public partial class CutsceneScreen : GameScreen
     {
         /// <summary>Headless harness: lines appear whole and each shot moves on by itself once settled.</summary>
         public static bool AutoAdvance;
@@ -106,6 +106,7 @@ namespace AlchemistsArsenal.UI
             _bigSub = UIFactory.Label(_titleBox, "", UITheme.SizeHeading, UITheme.TextMid, TextAlignmentOptions.Center, true);
             _bigSub.characterSpacing = 5f;
             UIFactory.Place(_bigSub.rectTransform, 0f, 0.05f, 1f, 0.4f);
+            if (Art.Look.On) PlaceLook(stageArea);
         }
 
         protected override void OnShow()
@@ -144,7 +145,7 @@ namespace AlchemistsArsenal.UI
                 _speaker.text = narration ? "" : s.Speaker.ToUpperInvariant();
                 _line.text = s.Line;
                 _line.fontStyle = narration ? FontStyles.Italic : FontStyles.Normal;
-                _line.color = narration ? UITheme.TextMid : UITheme.TextHi;
+                _line.color = Art.Look.Now == Art.Look.Kind.Library ? UITheme.Ink900 : narration ? UITheme.TextMid : UITheme.TextHi;
                 _line.maxVisibleCharacters = 0;
                 if (!string.IsNullOrEmpty(s.Line)) AudioManager.Speak(s.Line, s.Pitch);
             }

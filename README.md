@@ -2,7 +2,7 @@
 
 You run a small potion shop at the edge of the map. Every morning adventurers come to your counter, and you brew their bombs by hand. In the afternoon they carry those bombs down the road and fight with them, so what happens out there depends on what you made in the morning. A sloppy brew means weaker bombs, and fewer of them.
 
-It's a 2D shop sim and auto-battler for Windows and Linux, made in Unity. The current version is 1.0.0.
+It's a 2D shop sim and auto-battler for Windows and Linux, made in Unity. The current version is 2.0.0.
 
 ![Brewing at the cauldron](docs/readme/morning-cauldron.png)
 
@@ -10,7 +10,7 @@ It's a 2D shop sim and auto-battler for Windows and Linux, made in Unity. The cu
 
 ### Morning
 
-Each fighter in your party picks a job at the counter, and every job is a potion you make yourself. You toss leaves into the mortar and crush them with the pestle, push the brew round the cauldron so it keeps turning at the right speed, then pour it, cork the flask and hand it to the fighter who ordered it. The benches run on 2D physics: the brew coasts between pushes, a careless pour spills and a hasty strike scatters the leaves. Later roads add malting, where you steep the grain, let it sprout and dry it over a kiln.
+Each fighter in your party picks a job at the counter, and every job is a potion you make yourself. You toss leaves into the tub and crush them with the stone pestle, push the brew round the cauldron so it keeps turning at the right speed, then pour it into that fighter's own flask, cork it and hand it over. The benches run on 2D physics: the brew coasts between pushes, a careless pour spills and a hasty strike scatters the leaves. Later roads start further back: you soak the seeds, let them sprout in a basket, and dry their leaves over the kiln. The kiln and the cauldron burn logs. A pile comes every morning, and you can buy more in the evening.
 
 Every gauge has a narrow green zone with yellow around it. Yellow counts, green pays the most, and a perfect flask needs a morning kept on the green.
 
@@ -81,8 +81,8 @@ Build from **File > Build Profiles** (Windows x64, or Linux x64 with the Linux B
 
 ## Credits
 
-The music was generated with Google's generative AI. The pixel art, sound effects and voices were made for this game. Most of the art and every sound effect and voice are produced by code in this project or by its own drawing scripts.
+The music was generated with Google's generative AI. The art comes from Quaternius's free packs (Fantasy Props, Medieval Village, Stylized Nature, Character Outfits, Base Characters, Animation Library and Monsters), rendered and arranged for this game. The steeping jar is by CreativeTrio and the flames are by Thomas Iché of Unity. All of it is CC0. Small details the packs do not have were made here. Every source and licence is in [credits.md](docs/redesign/credits.md), and what each item became is in [inventory.md](docs/redesign/inventory.md). The sound effects and voices were made for this game.
 
 ## License
 
-All rights reserved. You can download and play the game, but the code, art and music may not be reused without permission. See [LICENSE](LICENSE). The fonts (Grenze Gotisch and Jersey 15) are used under the SIL Open Font License, with their licences in `Assets/Resources/Fonts`.
+All rights reserved. You can download and play the game, but the code, art and music may not be reused without permission. See [LICENSE](LICENSE). The fonts (Vollkorn SC and Bitter) are used under the SIL Open Font License, with their licences in `Assets/Resources/Look_lib`. The art packs stay CC0.

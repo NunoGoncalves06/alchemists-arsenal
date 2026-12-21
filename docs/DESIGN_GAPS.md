@@ -1,16 +1,16 @@
 # Design gaps
 
-> Companion to `DESIGN.md`: what is still missing or wrong in 1.0.0 (2026-12-09). The first
+> Companion to `DESIGN.md`: what is still missing or wrong in 2.0.0. The first
 > version of this file listed what the game lacked before the day loop, the screens, the
 > saves, the story, the sound and the tutorial were built. Those are all in the game now.
 
 ## By rubric category
 
-| # | Category | State in 1.0.0 |
+| # | Category | State in 2.0.0 |
 |---|---|---|
 | 1 | Gameplay and mechanics | Built: a 0 to 100 flask made by hand decides the afternoon's fight |
-| 2 | Story | Built: animated scenes and a twelve-page illustrated diary |
-| 3 | Assets | Sprites and backdrops are drawn in code or by the project's own drawing scripts; effects and voices are synthesised. The music was generated with Google's generative AI |
+| 2 | Story | Built: animated scenes and a sixteen-page illustrated diary |
+| 3 | Assets | Rendered from Quaternius's CC0 packs, with the small parts the packs lack made here (`redesign/credits.md`); effects and voices are synthesised. The music was generated with Google's generative AI |
 | 4 | Size and levels | Built: five roads, four guardian fights |
 | 5 | Physics | Built: every bench, the thrown flasks, knockback, ice and bog |
 | 6 | Usability | Built: spotlight tutorial, pause, save slots, settings |

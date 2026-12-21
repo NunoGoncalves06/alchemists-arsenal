@@ -34,7 +34,7 @@ namespace AlchemistsArsenal.Systems
     /// </summary>
     public enum SteepStep { Waiting = 0, Filling = 1, Soaking = 2, Germinating = 3, Green = 4 }
 
-    /// <summary>Where an order's green malt is at the Kiln bench: waiting in its basket, drying on the tray, dried.</summary>
+    /// <summary>Where an order's fresh leaves are at the Kiln bench: waiting in its basket, drying on the tray, dried.</summary>
     public enum KilnStep { Waiting = 0, Drying = 1, Dried = 2 }
 
     /// <summary>
@@ -61,6 +61,16 @@ namespace AlchemistsArsenal.Systems
         public string heroId = "";
         public string heroName = "";
 
+        /// <summary>Whose picture and flask go with it ("rookie", "herbalist"...).</summary>
+        public string FighterId
+        {
+            get
+            {
+                Core.RunState s = Core.SaveSystem.Instance != null ? Core.SaveSystem.Instance.State : null;
+                return s?.FindHero(heroId)?.portraitId ?? "rookie";
+            }
+        }
+
         /// <summary>The bench this order is at.</summary>
         public BrewStage stage = BrewStage.Prep;
 
@@ -82,11 +92,17 @@ namespace AlchemistsArsenal.Systems
         /// <summary>Where this order's grain is at the Steep bench.</summary>
         public SteepStep steepStep = SteepStep.Waiting;
 
-        /// <summary>Where this order's green malt is at the Kiln bench.</summary>
+        /// <summary>Where this order's fresh leaves are at the Kiln bench.</summary>
         public KilnStep kilnStep = KilnStep.Waiting;
 
         /// <summary>The sound grain scooped out of the jar: what the kiln dries.</summary>
         public int steepedGrains;
+
+        /// <summary>
+        /// The plant of each sound seed scooped, in order: the kiln dries exactly these leaves.
+        /// Empty (old saves, orders that start at Prep) means the recipe's steps in turn.
+        /// </summary>
+        public List<ElementType> leafKinds = new List<ElementType>();
 
         /// <summary>The fighter this flask was handed to at the Delivery bench, or empty.</summary>
         public string deliveredTo = "";

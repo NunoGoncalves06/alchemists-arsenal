@@ -283,6 +283,13 @@ namespace AlchemistsArsenal.DebugTools
             Check(doorway.Count == 2 && doorway.Contains("hero_merchant") && !doorway.Contains("hero_herbalist"),
                 $"story: the doorway shows exactly who was hired ({string.Join(",", doorway)})");
 
+            // Nell writes about whoever walks for her, and an older save catches up from the run itself.
+            s.openingCinematicSeen = true;
+            s.day = Mathf.Max(s.day, 2);
+            Story.DiaryManager.EvaluateStory(s);
+            Check(s.HasDiary("diary_rules") && s.HasDiary("diary_rookie") && s.HasDiary("diary_otho") && !s.HasDiary("diary_mira"),
+                "story: the diary has Grandmother's rules, the Rookie and the one who was hired, and nobody else");
+
             Story.StoryDirector.OnDayResolved(s, BiomeLibrary.Count - 1, matriarch);
             due = Story.StoryDirector.Due(s);
             Check(due.Count == 3 && due[0].Id == "reveal" && due[1].Id == "ending" && due[2].Id == "credits",
@@ -380,6 +387,10 @@ namespace AlchemistsArsenal.DebugTools
             var party = s.DeployedParty();
             Check(party.Count == 1 && party[0].id == s.roster[0].id,
                 $"injury: day 4 goes out without them ({party.Count} going)");
+            s.day++;
+            s.EnsureDeployment();
+            Check(s.DeployedParty().Count == 2,
+                $"injury: on day 5 they rejoin the party by themselves, so a retry is not sent short-handed ({s.DeployedParty().Count} going)");
 
             // The whole party down: someone still limps out, or the expedition never resolves.
             var solo = new RunState { day = 2, bestGrades = new int[5] };
@@ -598,11 +609,39 @@ namespace AlchemistsArsenal.DebugTools
                 // kit, so a good player reaches it about two days sooner than the shop can be
                 // bought out (six machines, about 1,800 g). The machines cannot be cheaper (the
                 // saver rule below pins the cheapest), so the shop is owned before the last road:
-                // bought out during the Swamp replays, at most five, before the Peak is taken.
-                Check(good.OwnAllDay > 0 && good.OwnAllDay < good.PeakDay && good.OwnAllDay - good.Road4Day <= 5,
-                    $"economy ({label}): a good player owns everything before the last road, within five Swamp replays (all on day {good.OwnAllDay}, road 4 cleared day {good.Road4Day}, the Peak on day {good.PeakDay})");
+                // bought out during the Swamp replays, at most six (five before the second road
+                // tier was priced to hold even a perfect player back one day), before the Peak.
+                Check(good.OwnAllDay > 0 && good.OwnAllDay < good.PeakDay && good.OwnAllDay - good.Road4Day <= 6,
+                    $"economy ({label}): a good player owns everything before the last road, within six Swamp replays (all on day {good.OwnAllDay}, road 4 cleared day {good.Road4Day}, the Peak on day {good.PeakDay})");
                 Check(weak.WorstReplays <= 4, $"economy ({label}): a weak player is slow but never stuck, at most 4 replays before a road (worst {weak.WorstReplays}) -{weak.Trace}");
+
+                // Hold-back: playing for the road alone (only what the map asks, nothing else),
+                // a typical player replays a little and a weak one more, but neither drags.
+                EconomyRun typical = RunEconomy(PotionGrade.Great, false, false, left);
+                Debug.Log($"economy ({label}): typical player (Great, least loot, only the needs) -{typical.Trace}");
+                Check(typical.TotalReplays >= 1 && typical.TotalReplays <= 4,
+                    $"economy ({label}): a typical player replays 1 to 4 roads in the whole campaign ({typical.TotalReplays}) -{typical.Trace}");
+                Check(weak.TotalReplays <= 6, $"economy ({label}): a weak player replays at most 6 roads in the whole campaign ({weak.TotalReplays})");
+
+                // No getting stuck at the Peak: whoever walks in with only the Swamp's party loses
+                // once, follows the defeat tips and wins the second try. Never a third defeat there.
+                foreach (var (who, grade, avg) in new (string, PotionGrade, bool)[]
+                         { ("good", PotionGrade.Great, true), ("typical", PotionGrade.Great, false), ("weak", PotionGrade.Okay, false) })
+                {
+                    var (tries, between, tipTrace) = PeakRetries(grade, avg, left(0));
+                    Check(tries == 2 && between <= (grade == PotionGrade.Okay ? 8 : 4),
+                        $"economy ({label}): a {who} player who rushes the Peak and follows the tips wins it on try {tries} (at most 2), "
+                        + $"after {between} replays (at most {(grade == PotionGrade.Okay ? 8 : 4)}) -{tipTrace}");
+                }
             }
+
+            // Hold-back: even a perfect player (Perfect flasks, average loot, the full quick-hands
+            // bonus, every road won first time, only the needs bought) cannot pay for some road
+            // on arrival, so replays at least once, but not more than twice.
+            EconomyRun perfect = RunEconomy(PotionGrade.Perfect, false, true, _ => 1f);
+            Debug.Log($"economy (perfect): perfect player gold by evening -{perfect.Gold} | {perfect.Trace}");
+            Check(perfect.TotalReplays >= 1 && perfect.TotalReplays <= 2,
+                $"economy (perfect): even a perfect player replays a road 1 or 2 times before the end ({perfect.TotalReplays}) -{perfect.Trace}");
             // A likely player, for the chart: the good one quicker with every machine, the weak one barely ahead of the clock.
             EconomyRun likelyGood = RunEconomy(PotionGrade.Great, true, true, owned => 0.15f + 0.06f * owned);
             EconomyRun likelyWeak = RunEconomy(PotionGrade.Okay, false, false, _ => 0.05f);
@@ -629,7 +668,7 @@ namespace AlchemistsArsenal.DebugTools
             }
 
             // Later mechanics cost more: the rack, then the day-one benches, then the malting ones.
-            string[] byArrival = { UpgradeCatalog.DryingRack, UpgradeCatalog.GlassFunnel, UpgradeCatalog.BrassMortar,
+            string[] byArrival = { UpgradeCatalog.DryingRack, UpgradeCatalog.TurningScrew, UpgradeCatalog.MechanicalPestle,
                                    UpgradeCatalog.ClockworkStirrer, UpgradeCatalog.DraughtKiln, UpgradeCatalog.SteepingVat };
             bool rising = true;
             for (int i = 1; i < byArrival.Length; i++)
@@ -639,7 +678,9 @@ namespace AlchemistsArsenal.DebugTools
 
         private sealed class EconomyRun
         {
-            public int WorstReplays, OwnAllDay = -1, Road4Day = -1, PeakDay = -1;
+            public int WorstReplays, TotalReplays, OwnAllDay = -1, Road4Day = -1, PeakDay = -1;
+            /// <summary>Gold in hand the evening the Swamp is cleared, before any shopping, and the next day.</summary>
+            public int SwampGold, SwampNextDay;
             public string Trace = "", Gold = "";
         }
 
@@ -734,6 +775,9 @@ namespace AlchemistsArsenal.DebugTools
                     gold += DayPay(dayN, biome - 1, fighters, grade, replay: true, averageLoot, left(owned.Count));
                     Evening(dayN++, biome);
                 }
+                int arriveGold = gold, ask = Mathf.Max(0, need[biome].kit - kit)
+                    + HeroCatalog.LevelUpCost(1) * Mathf.Max(0, need[biome].trained - trained);
+                for (int n = fighters; n < need[biome].party; n++) ask += HeroCatalog.HireCost(n);
                 Shop(biome);
                 while ((fighters < need[biome].party || kit < need[biome].kit || trained < need[biome].trained) && replays < 8)
                 {
@@ -742,8 +786,10 @@ namespace AlchemistsArsenal.DebugTools
                     replays++;
                 }
                 run.WorstReplays = Mathf.Max(run.WorstReplays, replays);
-                trace.Append($" b{biome}:day{dayN} x{fighters} kit{kit}g trained{trained} r{replays}");
+                run.TotalReplays += replays;
+                trace.Append($" b{biome}:day{dayN} {arriveGold}g/{ask}g x{fighters} kit{kit}g trained{trained} r{replays}");
                 gold += DayPay(dayN, biome, fighters, grade, replay: false, averageLoot, left(owned.Count));
+                if (biome == BiomeLibrary.Count - 2) { run.SwampGold = gold; run.SwampNextDay = dayN + 1; }
                 if (biome == 3) run.Road4Day = dayN;
                 if (biome == BiomeLibrary.Count - 1) run.PeakDay = dayN;
                 Evening(dayN++, biome + 1);
@@ -751,6 +797,90 @@ namespace AlchemistsArsenal.DebugTools
             run.Trace = trace.ToString();
             run.Gold = goldLog.ToString();
             return run;
+        }
+
+        /// <summary>
+        /// A player who walks into the Peak the day after the Swamp with only the Swamp's party
+        /// (no hire, the first road tier, level 1) and then does exactly what the defeat tips
+        /// say: buys what they list, in their order, replaying the road the tip names (only one
+        /// fighter is fit the day after a rout) and then the hardest cleared road the party holds.
+        /// A lost road pays nothing here (the loot picked up before the rout is ignored).
+        /// Returns the tries at the Peak (2 = lost once, won the next), the replays between and the tips read.
+        /// </summary>
+        private static (int tries, int replays, string trace) PeakRetries(PotionGrade grade, bool averageLoot, float left)
+        {
+            EconomyRun run = RunEconomy(grade, false, averageLoot, _ => left);
+            int peak = BiomeLibrary.Count - 1, swamp = peak - 1;
+            var s = new RunState { day = run.SwampNextDay, gold = run.SwampGold, bestGrades = new int[BiomeLibrary.Count] };
+            for (int b = 0; b <= swamp; b++) s.bestGrades[b] = 1;
+            s.roster = new System.Collections.Generic.List<HeroRecord>();
+            for (int n = 0; n < BiomeLibrary.FightersNeeded[swamp]; n++) { var h = HeroCatalog.NewHire("F" + n, n); h.deployed = true; s.roster.Add(h); }
+            foreach (var up in UpgradeCatalog.All)
+                if (!up.IsBench && (up.Requires.Length > 0 ? 2 : 1) <= BiomeLibrary.RoadTierNeeded[swamp]) s.ownedUpgrades.Add(up.Id);
+            ElementType counter = ContractBoard.Counter(ContractBoard.Dominant(ContractBoard.ThreatCounts(BiomeLibrary.Get(peak))));
+
+            bool Trained()
+            {
+                int ok = 0;
+                foreach (HeroRecord h in s.roster) if (h.level >= BiomeLibrary.LevelNeeded[peak]) ok++;
+                return ok >= BiomeLibrary.FightersNeeded[peak];
+            }
+            bool Ready() => s.roster.Count >= BiomeLibrary.FightersNeeded[peak]
+                            && UpgradeCatalog.RoadTier(s) >= BiomeLibrary.RoadTierNeeded[peak] && Trained();
+
+            var trace = new System.Text.StringBuilder();
+            int tries = 0, replays = 0;
+            while (tries < 4)
+            {
+                tries++;
+                if (Ready()) break;   // what the road asks wins it (HeadlessPlaytestRunner.RunDifficultyCurve)
+                var f = DefeatTips.Facts.Of(s, peak, grade, counter, counter, s.roster.Count, 0, s.roster.Count);
+                var tips = DefeatTips.For(f);
+                trace.Append($" try{tries} day{s.day} {s.gold}g: {string.Join(",", tips)}");
+                foreach (DefeatTips.Tip t in tips) trace.Append(" / ").Append(DefeatTips.Text(t, f));
+                int road = f.ReplayRoad, party = 1;
+                s.day++;
+                while (replays < 20)
+                {
+                    // Spend in the tips' order, saving for the first thing not yet affordable.
+                    bool done = true;
+                    foreach (DefeatTips.Tip t in tips)
+                    {
+                        if (t == DefeatTips.Tip.Hire)
+                            while (s.roster.Count < f.FightersNeeded && s.gold >= HeroCatalog.HireCost(s.roster.Count))
+                            { s.gold -= HeroCatalog.HireCost(s.roster.Count); s.roster.Add(HeroCatalog.NewHire("F" + s.roster.Count, s.roster.Count)); }
+                        if (t == DefeatTips.Tip.RoadUpgrades)
+                            foreach (var up in UpgradeCatalog.All)
+                                if (!up.IsBench && !s.HasUpgrade(up.Id) && (up.Requires.Length > 0 ? 2 : 1) <= f.RoadTierNeeded
+                                    && UpgradeCatalog.IsAvailable(up.Id, s) && s.gold >= up.Cost) { s.gold -= up.Cost; s.ownedUpgrades.Add(up.Id); }
+                        if (t == DefeatTips.Tip.LevelUp)
+                        {
+                            s.roster.Sort((a, b) => b.level.CompareTo(a.level));
+                            for (int k = 0; k < f.FightersNeeded && k < s.roster.Count; k++)
+                                while (s.roster[k].level < f.LevelNeeded && s.gold >= HeroCatalog.LevelUpCost(s.roster[k].level))
+                                { s.gold -= HeroCatalog.LevelUpCost(s.roster[k].level); s.roster[k].level++; }
+                        }
+                        done &= t switch
+                        {
+                            DefeatTips.Tip.Hire => s.roster.Count >= f.FightersNeeded,
+                            DefeatTips.Tip.RoadUpgrades => UpgradeCatalog.RoadTier(s) >= f.RoadTierNeeded,
+                            DefeatTips.Tip.LevelUp => Trained(),
+                            _ => true,
+                        };
+                        if (!done) break;
+                    }
+                    if (done) break;
+                    s.gold += DayPay(s.day++, Mathf.Max(0, road), party, grade, replay: true, averageLoot, left);
+                    replays++;
+                    // From the next day the whole roster is back: the hardest cleared road it holds.
+                    party = s.roster.Count;
+                    for (int b = swamp; b >= 0; b--)
+                        if (BiomeLibrary.FightersNeeded[b] <= party && BiomeLibrary.RoadTierNeeded[b] <= UpgradeCatalog.RoadTier(s)
+                            && grade <= BiomeLibrary.GradeNeeded[b]) { road = b; break; }
+                }
+                trace.Append($" -> {replays} replays, {s.gold}g left");
+            }
+            return (tries, replays, trace.ToString());
         }
 
         private void TestCostCurve()

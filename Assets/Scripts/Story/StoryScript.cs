@@ -10,7 +10,16 @@ namespace AlchemistsArsenal.Story
     /// Grandmother Ysolde raised them both, taught Nell the craft, and went up the
     /// mountain to the Coven's Peak years ago and never came down. Sister Veil is
     /// the Coven's envoy, and a customer. Mira Thorn is a hedge-herbalist who was
-    /// Ysolde's friend.</para>
+    /// Ysolde's friend. The Rookie carries their mother's flask and gives no other
+    /// name. Otho Vance hauls freight up the mountain road because his daughter Lise
+    /// went to the Coven's school four winters ago and stopped writing.</para>
+    ///
+    /// <para><b>Why the benches.</b> Kettleleaf is the one leaf that can take any of
+    /// the five natures, one for each road. Grandmother's rules are the day's work:
+    /// wake the seed in water (Steep), dry the leaf by a fire fed by hand (Kiln, with
+    /// the logs Tam used to split), break it in her mortar (Prep), brew it at her
+    /// hearth (Cauldron), and seal it in a flask its carrier already trusts (Bottling:
+    /// each fighter's own).</para>
     ///
     /// <para><b>The setup.</b> The Coven sends for Tam: a place at its school on
     /// the Peak. The night before Tam leaves, they fight, and Nell, furious, speaks
@@ -35,7 +44,7 @@ namespace AlchemistsArsenal.Story
     /// <para><b>The end.</b> Freed, Ysolde fades: "You didn't break my charm, Nell.
     /// You finished it." The ward lifts only when the one who spoke it lets the
     /// anger go. Nell pours the cure into the fire and forgives herself, and Tam
-    /// wakes. Veil arrives for the child and finds every hero Nell armed standing
+    /// wakes, and so do the children in the ice, Lise among them. Veil arrives for the child and finds every hero Nell armed standing
     /// in the doorway. The Coven is bigger than one Matriarch.</para>
     ///
     /// <para><b>What it is about:</b> the thing she blamed herself for was an act
@@ -45,8 +54,10 @@ namespace AlchemistsArsenal.Story
     {
         // Stage heights (0 = bottom of the picture) where the floors are.
         private const float ShopFloor = 0.111f, BedFloor = 0.148f;
-        // The heroes' fight sprites pivot at their centre: at 2x, 20 px up from the floor.
-        private const float HeroFloor = ShopFloor + 20f / 108f;
+        // The middle of the kettle on its chain, as painted in the shop's pictures.
+        private const float KettleX = 0.26f, KettleY = 0.33f;
+        /// <summary>How large people are where the place is bigger than a room (the summit, the woods).</summary>
+        private const float WideShot = 0.5f;
 
         private static CutsceneActor A(string id, float x, float y, ActorMotion motion = ActorMotion.Breathe,
             bool flip = false, float? fromX = null, float scale = 1f, float delay = 0f, float rotation = 0f, Color? tint = null) =>
@@ -72,38 +83,53 @@ namespace AlchemistsArsenal.Story
         private static Shot Card(string title, string sub, ShotStyle style, float hold, string scene = "black") =>
             new Shot { Scene = scene, Line = title, Sub = sub, Style = style, Hold = hold, ZoomFrom = 1f, ZoomTo = 1.03f };
 
-        private static readonly Color Backlit = new Color(0.1f, 0.08f, 0.13f, 1f);
+        // Indoors with the light behind them.
+        private static readonly Color Shaded = new Color(0.72f, 0.66f, 0.66f, 1f);
+        // At the shop's door: where each fighter stands (x), and where they step in from (y).
+        private static readonly Vector2[] DoorPlaces = { new Vector2(0.63f, 0.8f), new Vector2(0.37f, 0.2f), new Vector2(0.76f, 0.95f) };
 
         // ------------------------------------------------------------- opening
 
         public static readonly Cutscene Opening = Cutscene.Create("opening", "The Night of the Crooked Charm", StoryMusic.Lullaby, new[]
             {
                 Tell("shop_night", "The night before Tam was to go up the mountain, it rained.",
-                    A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor), A("tam", 0.64f, ShopFloor, flip: true))
+                    A("nell", 0.44f, ShopFloor), A("tam", 0.66f, ShopFloor, flip: true))
                     .WithFx(ShotFx.Rain).Pan(0.03f, -0.02f),
                 Say("shop_night", "Tam", "They chose me, Nell. The school on the Peak. You can't keep me in this shop forever.", 1.35f,
-                    A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor), A("tam", 0.64f, ShopFloor, ActorMotion.Bob, flip: true))
+                    A("nell", 0.44f, ShopFloor), A("tam_talk", 0.66f, ShopFloor, flip: true))
                     .WithFx(ShotFx.Rain),
                 Say("shop_night", "Nell", "Grandmother went up that mountain. She never came down.", 1f,
-                    A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor, ActorMotion.Tremble), A("tam", 0.64f, ShopFloor, flip: true))
+                    A("nell_talk", 0.44f, ShopFloor), A("tam", 0.66f, ShopFloor, flip: true))
                     .WithFx(ShotFx.Rain).Pan(0.04f, 0.06f, 1.06f, 1.14f),
                 Say("shop_night", "Tam", "So I stay small because she didn't come back?", 1.35f,
-                    A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor), A("tam", 0.7f, ShopFloor, flip: true, fromX: 0.64f))
+                    A("nell", 0.44f, ShopFloor), A("tam_talk", 0.6f, ShopFloor, flip: true, fromX: 0.66f))
                     .WithFx(ShotFx.Rain),
                 Tell("shop_night", "I reached for her kettle-charm, the little one that calms a room. I was too angry to say it straight.",
-                    A("kettle_glow", 0.26f, 0.26f, ActorMotion.Tremble), A("nell", 0.34f, ShopFloor, fromX: 0.4f), A("tam", 0.7f, ShopFloor, flip: true))
-                    .WithFx(ShotFx.Flash).Pan(0.08f, 0.1f, 1.1f, 1.2f),
-                Tell("shop_night", "The words came out crooked. Tam laid their head on the table, and did not wake.",
-                    A("kettle_glow", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor, ActorMotion.Still), A("tam_asleep", 0.66f, 0.333f, ActorMotion.Breathe))
-                    .WithFx(ShotFx.Motes).Pan(-0.04f, -0.08f, 1.05f, 1.12f),
+                    A("kettle_glow", KettleX, KettleY, ActorMotion.Tremble), A("nell", 0.39f, ShopFloor, flip: true, fromX: 0.44f), A("tam", 0.6f, ShopFloor, flip: true))
+                    .WithFx(ShotFx.Flash).Pan(-0.06f, -0.08f, 1.1f, 1.2f),
+                Tell("shop_sleep", "The words came out crooked. Tam laid their head on the table, and did not wake.",
+                    A("kettle_glow", KettleX, KettleY, ActorMotion.Still), A("nell", 0.46f, ShopFloor, ActorMotion.Still, fromX: 0.39f))
+                    .WithFx(ShotFx.Motes).Pan(0.04f, 0.06f, 1.08f, 1.18f),
                 Say("shop_dawn", "Sister Veil", "A sleep-curse. The Coven knows this kind.", 0.8f,
-                    A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor), A("veil", 0.84f, ShopFloor, flip: true, fromX: 1.12f)),
+                    A("nell", 0.44f, ShopFloor), A("veil", 0.84f, ShopFloor, flip: true, fromX: 1.12f)),
                 Say("shop_dawn", "Sister Veil", "Our Matriarch can lift it. Bring her what the cure needs. Five roads lie between you and the Peak.", 0.8f,
-                    A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor), A("veil", 0.8f, ShopFloor, flip: true, fromX: 0.84f))
-                    .Pan(-0.03f, -0.06f),
+                    A("nell", 0.44f, ShopFloor), A("veil", 0.76f, ShopFloor, flip: true, fromX: 0.84f))
+                    .Pan(0.03f, 0.05f),
                 Say("shop_dawn", "Nell", "Then I'll brew for anyone who'll walk them.", 1f,
-                    A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.44f, ShopFloor, fromX: 0.4f), A("veil", 0.8f, ShopFloor, flip: true))
+                    A("nell_talk", 0.48f, ShopFloor), A("veil", 0.76f, ShopFloor, flip: true))
                     .Pan(0.02f, 0.0f, 1.08f, 1.14f),
+                // What the benches are for, before the player stands at them.
+                Tell("shop_dawn", "Grandmother left me her hearth, a sack of seed, and her rules. One leaf, she said, can learn any road.",
+                    A("nell", 0.4f, ShopFloor, flip: true, fromX: 0.5f))
+                    .Pan(-0.04f, -0.07f, 1.06f, 1.14f),
+                Tell("shop_dawn", "Wake the seed in water. Dry the leaf by fire. Break it, brew it, and seal it in a flask its carrier trusts.",
+                    A("kettle_glow", KettleX, KettleY, ActorMotion.Still), A("nell", 0.4f, ShopFloor, ActorMotion.Still, flip: true))
+                    .Pan(-0.07f, -0.08f, 1.14f, 1.2f),
+                Say("shop_dawn", "The Rookie", "This flask was my mum's. It's been down four of those roads. I can throw. I can't brew.", 1.2f,
+                    A("nell", 0.44f, ShopFloor), A("rookie_talk", 0.72f, ShopFloor, flip: true, fromX: 1.12f)),
+                Say("shop_dawn", "Nell", "Then between us we make one whole adventurer. Put it on the counter.", 1f,
+                    A("nell_talk", 0.48f, ShopFloor), A("rookie", 0.72f, ShopFloor, flip: true))
+                    .Pan(0.02f, 0.03f, 1.06f, 1.12f),
                 Card("ALCHEMIST'S ARSENAL", "brew in the morning · arm them · bring them home", ShotStyle.Title, 2.6f),
             });
 
@@ -190,29 +216,29 @@ namespace AlchemistsArsenal.Story
                 Tell("summit", "Her mask broke along the old crack. The face behind it was one I had watched grow old.",
                     A("matriarch_crown", 0.68f, 0.13f, ActorMotion.Still, rotation: -28f), A("mask_l", 0.4f, 0.14f, ActorMotion.Still, rotation: 18f),
                     A("mask_r", 0.6f, 0.16f, ActorMotion.Still, rotation: -12f), A("mask_chin", 0.51f, 0.1f, ActorMotion.Still, rotation: 70f),
-                    A("ysolde", 0.5f, 0.22f, ActorMotion.Float))
+                    A("ysolde", 0.5f, 0.15f, flip: true))
                     .WithFx(ShotFx.Motes).Pan(0f, 0f, 1.12f, 1.2f),
                 Say("summit", "Nell", "...Grandmother?", 1f,
                     A("mask_l", 0.4f, 0.14f, ActorMotion.Still, rotation: 18f), A("mask_r", 0.6f, 0.16f, ActorMotion.Still, rotation: -12f),
-                    A("ysolde", 0.56f, 0.22f, ActorMotion.Float), A("nell", 0.22f, 0.12f, fromX: -0.1f))
+                    A("ysolde", 0.58f, 0.12f, flip: true), A("nell", 0.22f, 0.12f, fromX: -0.1f))
                     .WithFx(ShotFx.Motes),
                 Say("summit", "Grandmother Ysolde", "Nell. You came all this way with their cure in your arms.", 0.75f,
-                    A("ysolde", 0.56f, 0.22f, ActorMotion.Float), A("nell_flask", 0.26f, 0.12f, fromX: 0.22f))
+                    A("ysolde", 0.58f, 0.12f, flip: true), A("nell_flask", 0.26f, 0.12f, fromX: 0.22f))
                     .WithFx(ShotFx.Motes).Pan(-0.02f, -0.05f, 1.06f, 1.12f),
                 Say("summit", "Grandmother Ysolde", "I came up here to stop them taking children. They made me their Mother instead, and sent Veil down for the one I hid.", 0.75f,
-                    A("ysolde", 0.56f, 0.22f, ActorMotion.Float), A("nell_flask", 0.26f, 0.12f))
+                    A("ysolde", 0.58f, 0.12f, flip: true), A("nell_flask", 0.26f, 0.12f))
                     .WithFx(ShotFx.Motes).Pan(-0.05f, -0.07f, 1.12f, 1.18f),
                 Say("summit", "Grandmother Ysolde", "Your charm was never a curse, love. It was my ward. It hid Tam where the Coven could not follow.", 0.75f,
-                    A("ysolde", 0.56f, 0.22f, ActorMotion.Float), A("nell_flask", 0.26f, 0.12f, ActorMotion.Tremble))
+                    A("ysolde", 0.58f, 0.12f, flip: true), A("nell_flask", 0.26f, 0.12f, ActorMotion.Tremble))
                     .WithFx(ShotFx.Motes),
                 Say("summit", "Grandmother Ysolde", "And what you carry is not a cure. It is the key that breaks my ward.", 0.75f,
-                    A("ysolde", 0.56f, 0.22f, ActorMotion.Float), A("nell_flask", 0.26f, 0.12f))
+                    A("ysolde", 0.58f, 0.12f, flip: true), A("nell_flask", 0.26f, 0.12f))
                     .WithFx(ShotFx.Flash).Pan(0.06f, 0.08f, 1.15f, 1.24f),
                 Say("summit", "Nell", "I said it angry. I thought I did this to them.", 1f,
-                    A("ysolde", 0.56f, 0.22f, ActorMotion.Float), A("nell_flask", 0.3f, 0.12f, ActorMotion.Tremble, fromX: 0.26f))
+                    A("ysolde", 0.58f, 0.12f, flip: true), A("nell_flask", 0.3f, 0.12f, ActorMotion.Tremble, fromX: 0.26f))
                     .WithFx(ShotFx.Motes),
                 Say("summit", "Grandmother Ysolde", "You didn't break my charm, Nell. You finished it.", 0.75f,
-                    A("ysolde", 0.56f, 0.22f, ActorMotion.FadeOut), A("nell_flask", 0.3f, 0.12f))
+                    A("ysolde", 0.58f, 0.12f, ActorMotion.FadeOut, flip: true), A("nell_flask", 0.3f, 0.12f))
                     .WithFx(ShotFx.Motes).Pan(0.03f, 0.03f, 1.1f, 1.04f),
             });
         }
@@ -221,15 +247,15 @@ namespace AlchemistsArsenal.Story
 
         /// <summary>
         /// The fighters this run hired, for the doorway: the Rookie always, then each hire
-        /// the art knows, spaced along the door from the right.
+        /// the art knows, closing in on the doorway from both sides.
         /// </summary>
         public static CutsceneActor[] RosterHeroes(Core.RunState s, bool staggered)
         {
             var ids = PartyIds(s);
             var actors = new CutsceneActor[ids.Count];
             for (int i = 0; i < ids.Count; i++)
-                actors[i] = A("hero_" + ids[i], 0.62f - 0.08f * i, HeroFloor, ActorMotion.Still, scale: 2f, tint: Backlit,
-                    delay: staggered ? 0.15f * (ids.Count - 1 - i) : 0f);
+                actors[i] = A("hero_" + ids[i], DoorPlaces[i].x, ShopFloor - 0.035f, ActorMotion.Still, flip: DoorPlaces[i].x > 0.5f, tint: Shaded,
+                    fromX: staggered ? DoorPlaces[i].y : (float?)null, delay: staggered ? 0.15f * i : 0f);
             return actors;
         }
 
@@ -244,30 +270,16 @@ namespace AlchemistsArsenal.Story
             return ids;
         }
 
-        /// <summary>
-        /// A fighter sprite is 18 px tall and centred (its feet on its last row), so it
-        /// stands on a floor when lifted by half its height times its scale. Everywhere,
-        /// Nell (48 px with her hat) stands <see cref="NellOverFighter"/> times a fighter.
-        /// In a cutscene a fighter at scale 1 is the size it fights at (about 12 % of the
-        /// screen's height), so where Nell climbs with them she is drawn at
-        /// <see cref="WideShot"/>; the diary's smaller picture draws them at
-        /// <see cref="DiaryFighter"/> to keep that size on screen.
-        /// </summary>
-        public static float FighterFeet(float floor, float scale) => floor + 9f * scale / 108f;
-        public const float NellOverFighter = 1.25f;
-        private const float WideShot = 18f * NellOverFighter / 48f;
-        private const float DiaryFighter = 1.25f;
-
         /// <summary>This run's fighters in a row on <paramref name="floor"/>, the first at <paramref name="x"/>.</summary>
         private static CutsceneActor[] Party(Core.RunState s, float floor, float x, float step, ActorMotion motion,
-            bool flip = false, float? enterBy = null, float delayStep = 0f, float scale = 1f)
+            bool flip = false, float? enterBy = null, float delayStep = 0f, float scale = WideShot)
         {
             var ids = PartyIds(s);
             var actors = new CutsceneActor[ids.Count];
             for (int i = 0; i < ids.Count; i++)
             {
                 float at = x + step * i;
-                actors[i] = A("hero_" + ids[i], at, FighterFeet(floor, scale), motion, flip,
+                actors[i] = A("hero_" + ids[i], at, floor, motion, flip,
                     fromX: enterBy.HasValue ? at - enterBy.Value : (float?)null, scale: scale, delay: delayStep * i);
             }
             return actors;
@@ -296,22 +308,25 @@ namespace AlchemistsArsenal.Story
             return _ending = Cutscene.Create("ending", "The Kettle, Boiling", StoryMusic.Resolution, new[]
             {
                 Tell("shop_night", "The ward would lift only when the one who spoke it let the anger go.",
-                    A("kettle_glow", 0.26f, 0.26f, ActorMotion.Still), A("nell_flask", 0.4f, ShopFloor, fromX: 0.5f), A("tam_asleep", 0.66f, 0.333f))
-                    .Pan(0f, 0.04f),
+                    A("kettle_glow", KettleX, KettleY, ActorMotion.Still), A("nell_flask", 0.42f, ShopFloor, flip: true, fromX: 0.6f))
+                    .Pan(0f, -0.04f),
                 Tell("shop_night", "So I poured their cure into the fire, and let go of it with both hands.",
-                    A("kettle_glow", 0.26f, 0.26f, ActorMotion.Still), A("cure", 0.31f, 0.2f, ActorMotion.Tilt, scale: 1f), A("nell", 0.38f, ShopFloor))
-                    .WithFx(ShotFx.Pour).Pan(0.08f, 0.12f, 1.12f, 1.22f),
+                    A("kettle_glow", KettleX, KettleY, ActorMotion.Still), A("nell_pour", 0.4f, ShopFloor, ActorMotion.Still, flip: true))
+                    .WithFx(ShotFx.Pour).Pan(-0.08f, -0.12f, 1.12f, 1.22f),
                 Say("bedroom", "Nell", "Go wherever you want. Just come home and tell me about it.", 1f,
-                    A("nell", 0.36f, BedFloor, ActorMotion.Breathe))
-                    .WithFx(ShotFx.Motes).Pan(-0.02f, -0.05f),
+                    A("nell_talk", 0.34f, BedFloor))
+                    .WithFx(ShotFx.Motes).Pan(-0.02f, 0.03f),
                 Say("bedroom_awake", "Tam", "...Nell? Is the kettle on?", 1.35f,
-                    A("nell", 0.36f, BedFloor, ActorMotion.Bob))
-                    .Pan(-0.05f, -0.08f, 1.08f, 1.16f),
+                    A("nell", 0.4f, BedFloor, fromX: 0.34f))
+                    .Pan(0.05f, 0.08f, 1.08f, 1.16f),
+                Tell("shop_dawn", "The ice in the caverns let go the same night. Otho Vance took six wagons up, and brought nineteen children down.",
+                    A("nell", 0.4f, ShopFloor), A("tam", 0.5f, ShopFloor), A("merchant", 0.76f, ShopFloor, flip: true, fromX: 1.12f))
+                    .WithFx(ShotFx.Motes).Pan(0f, 0.03f, 1.02f, 1.08f),
                 Say("doorway", "Sister Veil", "The Coven is more than one Matriarch, witch.", 0.8f,
-                    With(RosterHeroes(s, true), A("veil", 0.5f, 0.3f, ActorMotion.Still, scale: 0.75f)))
+                    With(RosterHeroes(s, true), A("veil", 0.5f, 0.122f, scale: 0.94f)))
                     .Pan(0f, 0f, 1.02f, 1.1f),
                 Say("doorway", "Nell", "And this shop is more than one witch.", 1f,
-                    With(RosterHeroes(s, false), A("veil", 0.5f, 0.3f, ActorMotion.Still, scale: 0.75f), A("nell", 0.18f, ShopFloor, fromX: -0.1f)))
+                    With(With(RosterHeroes(s, false), A("veil", 0.5f, 0.122f, scale: 0.94f)), A("nell", 0.22f, ShopFloor - 0.05f, fromX: -0.1f)))
                     .Pan(-0.03f, 0.02f, 1.1f, 1.14f),
                 Card("THE END", "...for now", ShotStyle.Title, 2.8f),
             });
@@ -326,7 +341,8 @@ namespace AlchemistsArsenal.Story
                 Card("TAM", "who wanted to go somewhere", ShotStyle.Credits, 2.2f),
                 Card("GRANDMOTHER YSOLDE", "who hid a child inside a charm", ShotStyle.Credits, 2.2f),
                 Card("SISTER VEIL · MIRA THORN · THE ELDER WOODWOSE", "and every hero who walked the five roads", ShotStyle.Credits, 2.4f),
-                Card("MADE FOR THIS GAME", "the art, the voices and the story", ShotStyle.Credits, 2.4f),
+                Art.Look.On ? Card("ART BY " + Art.Look.Artist.ToUpperInvariant(), "the voices and the story were made for this game", ShotStyle.Credits, 2.4f)
+                            : Card("MADE FOR THIS GAME", "the art, the voices and the story", ShotStyle.Credits, 2.4f),
                 Card("MUSIC", "generated with Google's generative AI", ShotStyle.Credits, 2.4f),
                 Card("THANK YOU FOR PLAYING", "The shop is still open.", ShotStyle.Credits, 2.8f),
             });
@@ -339,26 +355,31 @@ namespace AlchemistsArsenal.Story
         /// <summary>The illustration on the left page of a diary entry.</summary>
         public static Shot DiaryPicture(string entryId) => entryId switch
         {
-            "diary_00" => Picture("shop_night", ShotFx.Motes,
-                A("kettle_glow", 0.26f, 0.26f, ActorMotion.Still), A("nell", 0.4f, ShopFloor, ActorMotion.Still), A("tam_asleep", 0.66f, 0.333f)),
-            "diary_ww" => Picture("woods", ShotFx.Fireflies, Party(Live, 0.12f, 0.36f, 0.13f, ActorMotion.Breathe, scale: DiaryFighter)),
+            "diary_00" => Picture("shop_sleep", ShotFx.Motes,
+                A("kettle_glow", KettleX, KettleY, ActorMotion.Still), A("nell", 0.46f, ShopFloor, ActorMotion.Still)),
+            "diary_ww" => Picture("woods", ShotFx.Fireflies, Party(Live, 0.12f, 0.36f, 0.13f, ActorMotion.Breathe)),
             "diary_perfect" => Picture("shop_dawn", ShotFx.None,
-                A("kettle", 0.26f, 0.26f, ActorMotion.Still), A("nell_flask", 0.44f, ShopFloor)),
+                A("nell_flask", 0.44f, ShopFloor)),
             "diary_woodwose" => Picture("woods", ShotFx.Fireflies, FallenWoodwose(ActorMotion.Still)),
-            "diary_cinder" => Picture("peak", ShotFx.Embers, Party(Live, 0.12f, 0.36f, 0.13f, ActorMotion.Still, scale: DiaryFighter)),
+            "diary_cinder" => Picture("peak", ShotFx.Embers, Party(Live, 0.12f, 0.36f, 0.13f, ActorMotion.Still)),
             "diary_frost" => Picture("bedroom", ShotFx.Motes, A("nell", 0.36f, BedFloor, ActorMotion.Still)),
             "diary_swamp" => Picture("shop_night", ShotFx.None,
-                A("kettle_glow", 0.26f, 0.26f, ActorMotion.Tremble), A("nell", 0.42f, ShopFloor, ActorMotion.Still)),
+                A("kettle_glow", KettleX, KettleY, ActorMotion.Tremble), A("nell", 0.44f, ShopFloor, ActorMotion.Still, flip: true), A("herbalist", 0.66f, ShopFloor, flip: true)),
             "diary_veil" => Picture("shop_dawn", ShotFx.None,
                 A("nell", 0.4f, ShopFloor), A("veil", 0.8f, ShopFloor, flip: true)),
             "diary_mask" => Picture("summit", ShotFx.Motes,
                 A("mask_l", 0.4f, 0.14f, ActorMotion.Still, rotation: 18f), A("mask_r", 0.6f, 0.16f, ActorMotion.Still, rotation: -12f),
-                A("ysolde", 0.5f, 0.22f, ActorMotion.Float)),
+                A("ysolde", 0.5f, 0.15f, flip: true)),
             "diary_end" => Picture("bedroom_awake", ShotFx.None, A("nell", 0.36f, BedFloor)),
             "diary_after" => Picture("doorway", ShotFx.None,
                 With(RosterHeroes(Core.SaveSystem.Instance != null ? Core.SaveSystem.Instance.State : null, false),
-                    A("veil", 0.5f, 0.3f, ActorMotion.Still, scale: 0.75f))),
+                    A("veil", 0.5f, 0.122f, scale: 0.94f))),
             "diary_woodwose_broken" => Picture("woods", ShotFx.Motes, BrokenWoodwose(ActorMotion.Still)),
+            "diary_rules" => Picture("shop_night", ShotFx.None,
+                A("kettle_glow", KettleX, KettleY, ActorMotion.Still), A("nell", 0.42f, ShopFloor, ActorMotion.Still, flip: true)),
+            "diary_rookie" => Picture("shop_dawn", ShotFx.None, A("nell", 0.44f, ShopFloor), A("rookie_talk", 0.68f, ShopFloor, flip: true)),
+            "diary_mira" => Picture("shop_dawn", ShotFx.None, A("nell", 0.44f, ShopFloor), A("herbalist", 0.68f, ShopFloor, flip: true)),
+            "diary_otho" => Picture("shop_night", ShotFx.Rain, A("nell", 0.44f, ShopFloor), A("merchant", 0.68f, ShopFloor, flip: true)),
             _ => Picture("black", ShotFx.Motes),
         };
 

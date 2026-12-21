@@ -106,6 +106,8 @@ namespace AlchemistsArsenal.Combat
                 ICombatant c = list[i];
                 if (c == null || !c.IsAlive || c.Team != Team.Adventurer) continue;
                 float sq = ((Vector2)c.Position - from).sqrMagnitude;
+                // A guard (Bulwark) pulls monsters off nearer fighters.
+                if (c is Component comp && comp.TryGetComponent(out AdventurerMovementController legs)) sq /= legs.Draw * legs.Draw;
                 if (sq < bestSqr) { bestSqr = sq; best = c; }
             }
             return best;
