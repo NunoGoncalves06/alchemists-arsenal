@@ -13,7 +13,7 @@
 >
 > **Tags:** `[floor]` = rubric-load-bearing, must exist for a Level-2 score ·
 > `[deepening]` = quality/scope beyond the floor, cut first if time is short.
-> The build order (`ROADMAP.md`) ships the whole `[floor]` set as one thin
+> The build order ships the whole `[floor]` set as one thin
 > vertical slice **before** deepening anything.
 
 ---
@@ -123,7 +123,7 @@ Effectiveness wheel (attacker ► defender = ×2; inside the three-way core the 
 An order starts at 25 and moves both ways as it is worked.
 
 > **Resolved (reviewer round 3):** `Systems.QualityTier` (an older 3-band enum)
-> is **deleted** — ROADMAP 0.14. Everything the player sees is the 4-band
+> is **deleted**. Everything the player sees is the 4-band
 > `CombatQuality`. Note the score still *starts high and decays* (the rubric's
 > novel mechanic) — the change in §7.6.1 is only that an *untouched* order starts
 > at 25, not 100.
@@ -1182,7 +1182,7 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
 ### 12.10 One room, real people and firewood (2.0.0)
 This replaces the look described in §12.9 and the malting in §12.7 where they differ.
 - **The art** is rendered from Quaternius's CC0 packs and saved as `Assets/Resources/Look_lib/<key>.bytes`.
-  Sources, licences and the hand-made parts are in `docs/redesign/credits.md`. Headings are
+  Sources, licences and the hand-made parts are in `docs/credits.md`. Headings are
   Vollkorn SC and text is Bitter.
 - **One room.** Each bench shows its own stretch of the same shop (`room_0` to `room_6`), so
   moving along the benches walks down the room. The cauldron stands in the hearth.

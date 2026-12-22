@@ -13,7 +13,7 @@ namespace AlchemistsArsenal.Art
     /// This is the Phase-0 art set. It is authored content (every pixel is in this
     /// file, nothing from an asset store) — the art team can redraw any sprite in
     /// Aseprite at the same dimensions and assign it to the matching data SO to
-    /// take over, no code change (see docs/ART_BRIEF.md).
+    /// take over, no code change.
     /// </summary>
     public static partial class PixelSprites
     {

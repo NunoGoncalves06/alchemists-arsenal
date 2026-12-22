@@ -75,7 +75,7 @@ The game is played with the mouse.
 
 ## Design documents
 
-The [final report](docs/Alchemists_Arsenal_10-pager.pdf) covers the whole game in 17 pages. The full design is in [DESIGN.md](docs/DESIGN.md), and what each version brought is in [ROADMAP.md](docs/ROADMAP.md).
+The [final report](docs/Alchemists_Arsenal_10-pager.pdf) covers the whole game in 17 pages. The full design is in [DESIGN.md](docs/DESIGN.md), and what each version brought is on the [Releases](../../releases) page.
 
 ## Building from source
 
@@ -85,7 +85,7 @@ Build from **File > Build Profiles** (Windows x64, or Linux x64 with the Linux B
 
 ## Credits
 
-The music was generated with Google's generative AI. The art comes from Quaternius's free packs (Fantasy Props, Medieval Village, Stylized Nature, Character Outfits, Base Characters, Animation Library and Monsters), rendered and arranged for this game. The steeping jar is by CreativeTrio and the flames are by Thomas Iché of Unity. All of it is CC0. Small details the packs do not have were made here. Every source and licence is in [credits.md](docs/redesign/credits.md), and what each item became is in [inventory.md](docs/redesign/inventory.md). The sound effects and voices were made for this game.
+The music was generated with Google's generative AI. The art comes from Quaternius's free packs (Fantasy Props, Medieval Village, Stylized Nature, Character Outfits, Base Characters, Animation Library and Monsters), rendered and arranged for this game. The steeping jar is by CreativeTrio and the flames are by Thomas Iché of Unity. All of it is CC0. Small details the packs do not have were made here. Every source and licence is in [credits.md](docs/credits.md). The sound effects and voices were made for this game.
 
 ## License
 
