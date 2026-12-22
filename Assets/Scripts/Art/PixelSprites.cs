@@ -202,7 +202,7 @@ namespace AlchemistsArsenal.Art
             if (k.Contains("acolyte") || k.Contains("effigy") || k.Contains("coven"))
                 return ("m_acolyte", ACOLYTE, new[] { 'p', 'P', 'M' }, ElementType.Arcane);
             if (k.Contains("mire") || k.Contains("maw"))
-                return ("m_mire", MIREMAW, new[] { 'p', 'M', 'H' }, ElementType.Arcane);
+                return ("m_mire", MIREMAW, new[] { 'p', 'M', 'H' }, ElementType.Poison);   // the plain frog picture is the Poison one, so a swamp frog uses it as is
             return ("m_treant", TREANT, new[] { 'n', 'N', 'G' }, ElementType.Nature);
         }
 
