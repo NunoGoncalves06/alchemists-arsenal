@@ -5,7 +5,7 @@ namespace AlchemistsArsenal.UI
 {
     /// <summary>
     /// One line of text in the arena, over a fighter's head, that follows them: the
-    /// HUD's "Nature bomb — 34 dmg to 2" for that fighter's own last bomb. It is not
+    /// HUD's "Nature flask — 34 dmg to 2" for that fighter's own last bomb. It is not
     /// parented to the fighter (their art flips and scales), it just tracks them in
     /// LateUpdate, and hides itself once they are gone (withdrawn, fallen, destroyed).
     /// </summary>

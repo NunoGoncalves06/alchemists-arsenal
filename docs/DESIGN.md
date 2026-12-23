@@ -22,7 +22,7 @@
 
 You play a witch running a potion shop on the edge of a forest. Each **day**
 has three phases: **Morning** you race the clock across the benches (five on the
-first road, seven from the second) to brew elemental bombs; **Afternoon** those exact bombs arm hired adventurers who
+first road, seven from the second) to brew elemental flasks; **Afternoon** those exact flasks arm hired adventurers who
 auto-battle through one of five elemental biomes; **Evening** you spend the loot on
 shop upgrades and adventurers, and read the visual diary that unravels what really
 happened to your sibling. Craft quality (0–100) is the spine: it directly scales
@@ -1015,7 +1015,7 @@ The canon is the doc comment on `Story/StoryScript.cs`. The rules:
   resolve-once block (`RunState.storyFlags`, saved), and cleared only once watched.
   If the game closes mid-scene, it replays at the next Day Intro. The credits set
   `endingSeen` and the epilogue flag.
-- **Diary.** Twelve pages; the ids `diary_00`, `diary_ww` and `diary_perfect` are
+- **Diary.** Twelve pages (sixteen since 2.0.0, §12.10); the ids `diary_00`, `diary_ww` and `diary_perfect` are
   kept for old saves. Unlocks: BiomeCleared, FirstPerfectPotion, BossDefeated,
   StoryFlag. A toast announces pages of the live run only.
 - **Voices.** Veil's and Mira's Counter lines follow the roads cleared. Story
@@ -1207,6 +1207,10 @@ This replaces the look described in §12.9 and the malting in §12.7 where they 
 - **Fire** (`Vfx/HearthFire`) plays two CC0 flame sequences with a glow and embers.
 - **People.** Fighters have eight walk frames matched to the ground they cover, and face the way
   they walk. Story people use the same bodies and stand on a floor line.
+- **Monsters.** Each family is one 3D model, tinted for its element: a twisted tree (Treants), a
+  small dragon (Emberlings), a skeleton (Frostkin), a frog (Miremaws) and a hooded ranger (Acolytes).
+  The plain green frog is the Poison one, so the Swamp's Miremaws and Mire Leeches use it as it is
+  (`PixelSprites.MonsterFamily`), and the other elements have their own colours of the same frog.
 - **Guardians** (`UI/Screens/GuardianPlaque`). One board holds the guardian's face, its health, the
   blow it is winding up and a slip that says what state it is in. Warnings on the ground are drawn as
   cracks, roots and runes that fill up until the blow lands.

@@ -371,7 +371,7 @@ namespace AlchemistsArsenal.UI
         private void OnDetonated(DetonationInfo d)
         {
             string adv = d.HadElementalAdvantage ? "  <color=#a32a14>×2!</color>" : "";
-            string line = $"{d.Element} bomb — {d.TotalDamage} dmg to {d.HitCount}{adv}";
+            string line = $"{d.Element} flask — {d.TotalDamage} dmg to {d.HitCount}{adv}";
             // Over the thrower's head; the ticker keeps it only when nobody can be named.
             if (d.Thrower != null && _toasts.TryGetValue(d.Thrower, out WorldToast toast) && toast != null) toast.Set(line);
             else Tick(line);

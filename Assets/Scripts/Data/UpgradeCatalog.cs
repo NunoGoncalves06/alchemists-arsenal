@@ -111,11 +111,11 @@ namespace AlchemistsArsenal.Data
                 "A copper vat with a paddle and a strainer: it seals at the line, skims the husks and turns the seeds. You pour the seeds in and move the sprouts into the basket on the kiln rack.",
                 364, "Steep"),
 
-            new UpgradeDefinition(HeavierFlasks, "Heavier Flasks", "+25% bomb damage", 40),
+            new UpgradeDefinition(HeavierFlasks, "Heavier Flasks", "+25% flask damage", 40),
             new UpgradeDefinition(SpareVials, "Spare Vials", "+5 ammo per expedition", 30),
             new UpgradeDefinition(ThickBoots, "Thick Boots", "+30 max HP for every fighter", 35),
-            new UpgradeDefinition(QuickHands, "Quick Hands", "-25% bomb cooldown", 45),
-            new UpgradeDefinition(TemperedGlass, "Tempered Glass", "+25% more bomb damage", 260, requires: HeavierFlasks),
+            new UpgradeDefinition(QuickHands, "Quick Hands", "-25% time between throws", 45),
+            new UpgradeDefinition(TemperedGlass, "Tempered Glass", "+25% more flask damage", 260, requires: HeavierFlasks),
             new UpgradeDefinition(Bandolier, "Bandolier", "+8 more ammo per expedition", 220, requires: SpareVials),
             new UpgradeDefinition(HardLeathers, "Hardened Leathers", "+50 more max HP for every fighter", 240, requires: ThickBoots),
         };

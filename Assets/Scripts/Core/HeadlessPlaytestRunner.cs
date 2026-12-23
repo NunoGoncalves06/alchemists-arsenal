@@ -2089,8 +2089,8 @@ namespace AlchemistsArsenal.Core
                             toastSeen = true;
                             Vector3? at = hudScreen.ToastPosition(0);
                             float off = at.HasValue ? Vector2.Distance(at.Value, lead.transform.position) : 99f;
-                            if (!toast.Contains(" bomb — "))
-                                Fail($"Bomb toast: over the lead it says \"{toast}\", not \"<element> bomb — ...\".");
+                            if (!toast.Contains(" flask — "))
+                                Fail($"Bomb toast: over the lead it says \"{toast}\", not \"<element> flask — ...\".");
                             else if (off > 2.5f)
                                 Fail($"Bomb toast: {off:F2} units from its fighter; it should ride over their head.");
                             else Log($"Bomb toast: \"{toast}\" over the lead, {off:F2} units above.");
